@@ -31,3 +31,6 @@ Pre-commit is configured to use the following tools for checking and formatting 
 ### License
 
 mit
+
+bench get-app https://github.com/omkarsoftwarestudio/omkar-education-demo-app
+bench --site yoursite install-app omkar_edu_portal
