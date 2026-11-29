@@ -1,0 +1,11 @@
+{
+  "name": "omkar-edu-portal-assets",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "tailwindcss -i ./omkar_edu_portal/tailwind.css -o ./omkar_edu_portal/public/css/landing.css --minify"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}

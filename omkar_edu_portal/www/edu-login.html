@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login to Omkar Software Solution</title>
+  <meta name="description" content="Sign in to the Omkar Software Solution education portal.">
+  <link rel="icon" href="/assets/omkar_edu_portal/images/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/omkar_edu_portal/images/favicon-32.png">
+  <link rel="preload" as="image" href="/assets/omkar_edu_portal/images/logo-mark-navy.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/plusjakartasans/v12/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yw.woff2">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    html,body{margin:0;min-height:100%;background:#f6f8fc}
+    .edu-login-page{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:0 20px}
+    .edu-login-shell{width:100%;max-width:440px}
+    .edu-login-card{width:100%;padding:24px 28px;border:1px solid rgba(255,255,255,.78);border-radius:24px;background:rgba(255,255,255,.88);box-shadow:0 24px 70px rgba(11,27,51,.16);backdrop-filter:blur(18px)}
+    .edu-login-brand{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px}
+    .edu-login-brand img{width:44px;height:44px}
+    .edu-login-heading{text-align:center;margin-bottom:12px}
+    .edu-login-heading h1{margin:0;font-family:"Plus Jakarta Sans",Inter,system-ui,sans-serif;font-size:23px;font-weight:800;color:#0B1B33}
+    .edu-login-heading p{margin:5px 0 0;font-size:13px;color:#50627c}
+    .edu-input-wrap{position:relative}
+    .edu-input{width:100%;height:48px;border-radius:12px;border:1px solid #d8e1ed;background:#fff;padding:16px 78px 4px 42px;font:600 13px Inter,system-ui,sans-serif;color:#0B1B33}
+    .edu-login-button{display:flex;width:100%;height:44px;align-items:center;justify-content:center;margin-top:12px;border-radius:12px;background:linear-gradient(115deg,#F97316,#FF9A1F);color:#0B1B33;font-weight:800}
+    .edu-error-slot{min-height:18px}
+  </style>
+  <link rel="stylesheet" href="/assets/omkar_edu_portal/css/landing.css">
+  {% for asset in prefetch_assets %}
+  <link rel="prefetch" href="{{ asset.href }}" as="{{ asset.as }}">
+  {% endfor %}
+  <script>window.eduPrefetchAssets = {{ prefetch_assets | tojson }};</script>
+  <script>window.frappe = {};</script>
+</head>
+<body>
+  <main class="edu-login-page">
+    <div class="edu-login-shell">
+      <section class="edu-login-card" aria-labelledby="edu-login-heading">
+        <div class="edu-login-brand">
+          <img src="/assets/omkar_edu_portal/images/logo-mark-navy.png" width="44" height="44" alt="Omkar Software Solution hexagon logo mark">
+          <span class="edu-login-brand-text"><strong>Omkar Software Solution</strong><span>Education Portal</span></span>
+        </div>
+
+        <div class="edu-login-heading">
+          <h1 id="edu-login-heading">Login to Omkar Software Solution</h1>
+          <p>Welcome! Sign in to access your education portal.</p>
+        </div>
+
+        <div class="edu-error-slot">
+          <div class="edu-alert" id="edu-error" role="alert" aria-live="polite"></div>
+        </div>
+
+        <form id="edu-login-form" novalidate>
+          <div class="edu-field" id="edu-user-field">
+            <div class="edu-input-wrap">
+              <span class="edu-input-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/></svg></span>
+              <input class="edu-input" id="edu-user" name="usr" type="text" autocomplete="username" placeholder=" " required>
+              <label class="edu-floating-label" for="edu-user">Email or username</label>
+            </div>
+            <p class="edu-field-error" id="edu-user-error">Enter your email or username.</p>
+          </div>
+
+          <div class="edu-field" id="edu-password-field">
+            <div class="edu-input-wrap">
+              <span class="edu-input-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+              <input class="edu-input" id="edu-password" name="pwd" type="password" autocomplete="current-password" placeholder=" " required>
+              <label class="edu-floating-label" for="edu-password">Password</label>
+              <button class="edu-toggle" id="edu-password-toggle" type="button" aria-label="Show password" aria-pressed="false"><span class="edu-toggle-text">Show</span><span class="edu-tooltip" aria-hidden="true">Show password</span></button>
+            </div>
+            <p class="edu-field-error" id="edu-password-error">Enter your password.</p>
+          </div>
+
+          <button class="edu-login-button" id="edu-submit" type="submit"><span class="edu-button-text">Sign in</span></button>
+          <div class="edu-login-meta">
+            <a href="/forgot-password">Forgot password?</a>
+          </div>
+        </form>
+
+        <div class="edu-login-divider"><span>or try a demo role</span></div>
+        <div class="edu-demo-grid" role="group" aria-label="Demo role">
+          <button class="edu-role-button" type="button" data-role="admin" data-label="Admin"><span class="edu-role-icon" aria-hidden="true">A</span><span class="edu-role-name">Admin</span><small>Full access</small></button>
+          <button class="edu-role-button" type="button" data-role="instructor" data-label="Instructor"><span class="edu-role-icon" aria-hidden="true">I</span><span class="edu-role-name">Instructor</span><small>Teaching view</small></button>
+          <button class="edu-role-button" type="button" data-role="student" data-label="Student"><span class="edu-role-icon" aria-hidden="true">S</span><span class="edu-role-name">Student</span><small>Learning view</small></button>
+        </div>
+        <p class="edu-demo-note">Shared demo. Practice data is cleared nightly. Use sample details only.</p>
+      </section>
+
+      <p class="edu-login-footer"><a href="/">Back to home</a></p>
+    </div>
+
+  </main>
+
+  <div class="edu-splash" id="edu-splash" aria-live="polite" aria-hidden="true">
+    <div class="edu-splash-card">
+      <img src="/assets/omkar_edu_portal/images/logo-mark-white.png" width="48" height="48" alt="Omkar Software Solution logo mark">
+      <strong>Signing you in</strong>
+      <span>Opening your workspace…</span>
+      <span class="edu-splash-progress" aria-hidden="true"><i></i></span>
+    </div>
+  </div>
+
+  <!-- csrf_token -->
+  <script>
+    window.eduCsrfToken = window.frappe && window.frappe.csrf_token ? window.frappe.csrf_token : "";
+  </script>
+  <script>
+    (function () {
+      const apiRoot = "/api/method/";
+      const form = document.getElementById("edu-login-form");
+      const userInput = document.getElementById("edu-user");
+      const passwordInput = document.getElementById("edu-password");
+      const passwordToggle = document.getElementById("edu-password-toggle");
+      const submitButton = document.getElementById("edu-submit");
+      const errorBox = document.getElementById("edu-error");
+      const splash = document.getElementById("edu-splash");
+      const userField = document.getElementById("edu-user-field");
+      const passwordField = document.getElementById("edu-password-field");
+      const userError = document.getElementById("edu-user-error");
+      const passwordError = document.getElementById("edu-password-error");
+      const roleButtons = Array.from(document.querySelectorAll(".edu-role-button"));
+      const roles = ["admin", "instructor", "student"];
+      const intendedKey = "omkar_edu_intended";
+      const warmupAssets = Array.isArray(window.eduPrefetchAssets) ? window.eduPrefetchAssets : [];
+      let requestedRole = "";
+      let warmedUp = false;
+
+      function safePath(value) {
+        const raw = String(value || "").trim();
+        if (!raw || raw.startsWith("//") || raw.startsWith("\\") || raw.includes("..")) return "";
+        try {
+          const target = new URL(raw, window.location.origin);
+          if (target.origin !== window.location.origin || target.username || target.password) return "";
+          const path = target.pathname;
+          if (!path.startsWith("/") || path.startsWith("//")) return "";
+          return path.replace(/\/+$/, "") || "/";
+        } catch (error) {
+          return "";
+        }
+      }
+
+      function prepareUrl() {
+        const search = new URLSearchParams(window.location.search);
+        requestedRole = search.get("role") || "";
+        const target = safePath(search.get("redirect-to"));
+        if (target) window.sessionStorage.setItem(intendedKey, target);
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+
+      function readIntended() {
+        return safePath(window.sessionStorage.getItem(intendedKey));
+      }
+
+      function clearStaleState(preserveTarget) {
+        const target = readIntended();
+        const patterns = [/route/i, /workspace/i, /sidebar/i, /theme/i, /dark/i, /omkar/i, /last_page/i];
+        Object.keys(window.localStorage).forEach(function (key) {
+          if (patterns.some(function (pattern) { return pattern.test(key); })) {
+            window.localStorage.removeItem(key);
+          }
+        });
+        Object.keys(window.sessionStorage).forEach(function (key) {
+          if (key === intendedKey && preserveTarget) return;
+          if (patterns.some(function (pattern) { return pattern.test(key); })) {
+            window.sessionStorage.removeItem(key);
+          }
+        });
+        if (!preserveTarget) window.sessionStorage.removeItem(intendedKey);
+      }
+
+      function warmup() {
+        if (warmedUp) return;
+        warmedUp = true;
+        warmupAssets.forEach(function (asset) {
+          if (!asset || !asset.href || document.querySelector('link[data-edu-prefetch="' + asset.href + '"]')) return;
+          const link = document.createElement("link");
+          link.rel = "prefetch";
+          link.as = asset.as || "script";
+          link.href = asset.href;
+          link.setAttribute("data-edu-prefetch", asset.href);
+          document.head.appendChild(link);
+        });
+      }
+
+      function parseServerMessages(value) {
+        if (!value) return "";
+        try {
+          const parsed = JSON.parse(value);
+          return parsed.map(function (item) {
+            try {
+              return JSON.parse(item).message || "";
+            } catch (error) {
+              return item || "";
+            }
+          }).filter(Boolean).join(" ");
+        } catch (error) {
+          return String(value);
+        }
+      }
+
+      function extractError(data) {
+        const serverMessage = parseServerMessages(data && data._server_messages);
+        if (serverMessage) return serverMessage;
+        if (data && data.exception) return String(data.exception);
+        if (data && typeof data.message === "string" && data.message !== "Logged In" && data.message !== "No App") return data.message;
+        return "";
+      }
+
+      async function apiCall(method, payload) {
+        const body = new URLSearchParams();
+        Object.keys(payload || {}).forEach(function (key) {
+          const value = payload[key];
+          body.append(key, value === null || value === undefined ? "" : String(value));
+        });
+        const response = await fetch(apiRoot + method, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            "X-CSRFToken": window.eduCsrfToken
+          },
+          body: body
+        });
+        const data = await response.json().catch(function () { return {}; });
+        if (!response.ok || data.exception) {
+          throw new Error(extractError(data) || "The request could not be completed.");
+        }
+        return data;
+      }
+
+      function showError(message) {
+        errorBox.textContent = message;
+        errorBox.classList.add("is-visible");
+      }
+
+      function clearError() {
+        errorBox.textContent = "";
+        errorBox.classList.remove("is-visible");
+      }
+
+      function setFieldError(field, hint, message) {
+        field.classList.toggle("is-invalid", Boolean(message));
+        if (message) {
+          field.classList.remove("is-shaking");
+          void field.offsetWidth;
+          field.classList.add("is-shaking");
+        }
+        hint.textContent = message || "";
+      }
+
+      function setBusy(isBusy, activeButton) {
+        submitButton.disabled = isBusy;
+        submitButton.querySelector(".edu-button-text").textContent = isBusy ? "Signing in…" : "Sign in";
+        userInput.disabled = isBusy;
+        passwordInput.disabled = isBusy;
+        roleButtons.forEach(function (button) {
+          const isActive = activeButton === button;
+          button.disabled = isBusy;
+          button.classList.toggle("is-busy", isBusy && isActive);
+          button.setAttribute("aria-busy", isBusy && isActive ? "true" : "false");
+          button.querySelector(".edu-role-name").textContent = isBusy && isActive ? "Signing in…" : button.dataset.label;
+        });
+      }
+
+      function markSuccess(button) {
+        if (!button) return;
+        button.classList.add("is-success");
+        const text = button.querySelector(".edu-button-text") || button.querySelector(".edu-role-name");
+        if (text) text.textContent = "Signed in";
+      }
+
+      function showSplash() {
+        splash.classList.remove("is-visible");
+        void splash.offsetWidth;
+        splash.setAttribute("aria-hidden", "false");
+        document.documentElement.classList.add("edu-overlay-open");
+        splash.classList.add("is-visible");
+      }
+
+      function hideSplash() {
+        splash.classList.remove("is-visible");
+        splash.setAttribute("aria-hidden", "true");
+        document.documentElement.classList.remove("edu-overlay-open");
+      }
+
+      function finish(redirect) {
+        clearStaleState(false);
+        window.location.replace(safePath(redirect) || "/edu-portal");
+      }
+
+      async function logout() {
+        await fetch("/api/method/logout", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            "X-CSRFToken": window.eduCsrfToken
+          },
+          body: new URLSearchParams()
+        });
+      }
+
+      function updateRoleButtons() {
+        roleButtons.forEach(function (button) {
+          const active = button.dataset.role === requestedRole;
+          button.classList.toggle("is-active", active);
+          button.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+      }
+
+      passwordToggle.addEventListener("click", function () {
+        const visible = passwordInput.type === "text";
+        passwordInput.type = visible ? "password" : "text";
+        passwordToggle.querySelector(".edu-toggle-text").textContent = visible ? "Show" : "Hide";
+        passwordToggle.querySelector(".edu-tooltip").textContent = visible ? "Show password" : "Hide password";
+        passwordToggle.setAttribute("aria-label", visible ? "Show password" : "Hide password");
+        passwordToggle.setAttribute("aria-pressed", visible ? "false" : "true");
+      });
+
+      userInput.addEventListener("focus", warmup);
+      passwordInput.addEventListener("focus", warmup);
+      roleButtons.forEach(function (button) {
+        button.addEventListener("pointerenter", warmup);
+        button.addEventListener("focus", warmup);
+      });
+
+      form.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        clearError();
+        setFieldError(userField, userError, "");
+        setFieldError(passwordField, passwordError, "");
+        clearStaleState(true);
+
+        const username = userInput.value.trim();
+        const password = passwordInput.value;
+        let invalid = false;
+
+        if (!username) {
+          setFieldError(userField, userError, "Enter your email or username.");
+          invalid = true;
+        }
+        if (!password) {
+          setFieldError(passwordField, passwordError, "Enter your password.");
+          invalid = true;
+        }
+        if (invalid) return;
+
+        setBusy(true, submitButton);
+        showSplash();
+        let succeeded = false;
+        try {
+          const data = await apiCall("omkar_edu_portal.api.auth.login_and_redirect", {
+            usr: username,
+            pwd: password,
+            intended: readIntended()
+          });
+          const result = data.message || {};
+          markSuccess(submitButton);
+          await new Promise(function (resolve) { window.setTimeout(resolve, 120); });
+          succeeded = true;
+          finish(result.redirect);
+        } catch (error) {
+          await logout().catch(function () { return null; });
+          hideSplash();
+          passwordInput.value = "";
+          showError(error.message || "Unable to sign in.");
+        } finally {
+          if (!succeeded) setBusy(false);
+        }
+      });
+
+      roleButtons.forEach(function (button) {
+        button.addEventListener("click", async function () {
+          const role = button.dataset.role;
+          if (!roles.includes(role)) return;
+          clearError();
+          setBusy(true, button);
+          showSplash();
+          let succeeded = false;
+          try {
+            const data = await apiCall("omkar_edu_portal.api.demo_login.quick_login", {
+              role: role,
+              intended: readIntended()
+            });
+            const result = data.message || {};
+            markSuccess(button);
+            await new Promise(function (resolve) { window.setTimeout(resolve, 120); });
+            succeeded = true;
+            finish(result.redirect);
+          } catch (error) {
+            hideSplash();
+            showError(error.message || "Unable to open the demo workspace.");
+          } finally {
+            if (!succeeded) setBusy(false);
+          }
+        });
+      });
+
+      prepareUrl();
+      if (!roles.includes(requestedRole)) requestedRole = "";
+      updateRoleButtons();
+
+      apiCall("omkar_edu_portal.api.auth.session_redirect", {
+        intended: readIntended()
+      }).then(function (data) {
+        const session = data.message || {};
+        if (!session.user || session.user === "Guest" || !session.redirect) return;
+        finish(session.redirect);
+      }).catch(function () { return null; });
+    })();
+  </script>
+</body>
+</html>
