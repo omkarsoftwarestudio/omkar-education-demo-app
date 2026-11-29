@@ -5,6 +5,92 @@ app_description = "Custom education portal with Omkar branding and role-aware si
 app_email = "omkarenterprises1330@gmail.com"
 app_license = "mit"
 
+get_website_user_home_page = "omkar_edu_portal.redirects.get_role_home_page"
+
+on_login = [
+	"omkar_edu_portal.api.login_redirect.redirect_student_after_login",
+]
+
+after_request = [
+	"omkar_edu_portal.api.login_redirect.rewrite_student_login_response",
+]
+
+fixtures = [
+	{
+		"dt": "Custom Field",
+		"filters": [
+			[
+				"dt",
+				"in",
+				["Instructor", "Student", "Course Enrollment"]
+			]
+		],
+	},
+	{
+		"dt": "Property Setter",
+		"filters": [
+			[
+				"doc_type",
+				"in",
+				["Instructor", "Student", "Course Enrollment"]
+			]
+		],
+	},
+]
+
+from omkar_edu_portal.api.permissions import RESTRICTED_FOR_STUDENTS  # noqa: E402
+
+permission_query_conditions = {
+	doctype: "omkar_edu_portal.api.permissions.student_query_conditions"
+	for doctype in RESTRICTED_FOR_STUDENTS
+}
+
+has_permission = {
+	doctype: "omkar_edu_portal.api.permissions.student_has_permission"
+	for doctype in RESTRICTED_FOR_STUDENTS
+}
+
+permission_query_conditions["Course"] = (
+	"omkar_edu_portal.api.permissions.course_query_conditions"
+)
+
+has_permission["Course"] = "omkar_edu_portal.api.permissions.course_has_permission"
+
+doc_events = {
+	"Payment Entry": {
+		"on_submit": "omkar_edu_portal.api.payment.payment_entry_submitted",
+		"on_cancel": "omkar_edu_portal.api.student_notifications.payment_entry_cancelled",
+	},
+	"Sales Invoice": {
+		"on_submit": "omkar_edu_portal.api.student_notifications.sales_invoice_submitted",
+		"on_cancel": "omkar_edu_portal.api.student_notifications.sales_invoice_cancelled",
+	},
+	"Student Attendance": {
+		"on_submit": "omkar_edu_portal.api.student_notifications.attendance_submitted",
+		"on_update_after_submit": "omkar_edu_portal.api.student_notifications.attendance_updated",
+	},
+	"Student Leave Application": {
+		"on_submit": "omkar_edu_portal.api.student_notifications.leave_approved",
+		"on_cancel": "omkar_edu_portal.api.student_notifications.leave_rejected",
+	},
+	"Assessment Result": {
+		"on_submit": "omkar_edu_portal.api.student_notifications.assessment_result_submitted"
+	},
+	"Assessment Plan": {
+		"on_submit": "omkar_edu_portal.api.student_notifications.assessment_plan_submitted"
+	},
+	"Student Group": {
+		"after_insert": "omkar_edu_portal.api.messages.student_group_after_insert",
+		"on_update": "omkar_edu_portal.api.messages.student_group_on_update",
+		"after_rename": "omkar_edu_portal.api.messages.student_group_after_rename",
+		"on_trash": "omkar_edu_portal.api.messages.student_group_on_trash",
+	},
+}
+
+scheduler_events = {
+	"daily": ["omkar_edu_portal.api.student_notifications.notify_upcoming_classes"]
+}
+
 # Apps
 # ------------------
 
@@ -35,7 +121,7 @@ app_license = "mit"
 
 # include js, css files in header of desk.html
 # app_include_css = "/assets/omkar_edu_portal/css/omkar_edu_portal.css"
-# app_include_js = "/assets/omkar_edu_portal/js/omkar_edu_portal.js"
+app_include_js = "/assets/omkar_edu_portal/js/messages_notifications.js?v=11"
 
 # include js, css files in header of web template
 web_include_css = "/assets/omkar_edu_portal/css/landing.css"
@@ -68,14 +154,8 @@ web_include_css = "/assets/omkar_edu_portal/css/landing.css"
 # application home page (will override Website Settings)
 home_page = "edu-portal"
 
-# website user home page (by Role)
-role_home_page = {
-	"Administrator": "desk/education/education-dashboard",
-	"System Manager": "desk/education/education-dashboard",
-	"Education Manager": "desk/education/education-dashboard",
-	"Instructor": "desk/education/education-dashboard",
-	"Student": "student-portal",
-}
+# website user home page is resolved by
+# omkar_edu_portal.redirects.get_role_home_page via get_website_user_home_page.
 
 # Generators
 # ----------

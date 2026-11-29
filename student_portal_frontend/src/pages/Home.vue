@@ -1,0 +1,6704 @@
+<template>
+  <div class="app-shell" :class="{ 'dark-mode': darkMode }">
+
+    <!-- =====================================================
+         MAIN
+    ====================================================== -->
+    <main class="main">
+
+      <div class="content">
+
+        
+
+        <!-- =================================================
+             LOADING / ROLE NOT RESOLVED YET
+             The role split below must not flash the staff
+             dashboard for students/instructors while the context
+             request is still in flight.
+        ================================================== -->
+        <template v-if="loading">
+
+          <section class="hero">
+
+            <div class="hero-content">
+
+              <div class="hero-label">
+                <span></span>
+                EDUCATION PORTAL
+              </div>
+
+              <h2>
+                Loading your dashboard…
+              </h2>
+
+              <p>
+                Fetching your role and the latest data from the backend.
+              </p>
+
+            </div>
+
+            <button
+              type="button"
+              class="theme-toggle"
+              :aria-pressed="darkMode ? 'true' : 'false'"
+              @click="toggleDarkMode"
+            >
+              {{ darkMode ? 'Light mode' : 'Dark mode' }}
+            </button>
+
+          </section>
+
+        </template>
+
+        <!-- Show context errors instead of an endless loading screen. -->
+        <template v-else-if="!context">
+          <section class="hero">
+            <div class="hero-content">
+              <div class="hero-label">
+                <span></span>
+                EDUCATION PORTAL
+              </div>
+
+              <h2>Dashboard could not load</h2>
+
+              <p>
+                {{ error || 'Unable to determine your user role. Please try again.' }}
+              </p>
+
+              <button type="button" @click="refreshDashboard">
+                Try again
+              </button>
+            </div>
+
+            <button
+              type="button"
+              class="theme-toggle"
+              :aria-pressed="darkMode ? 'true' : 'false'"
+              @click="toggleDarkMode"
+            >
+              {{ darkMode ? 'Light mode' : 'Dark mode' }}
+            </button>
+          </section>
+        </template>
+
+        <!-- =================================================
+             INSTRUCTOR DASHBOARD (own groups + students only)
+        ================================================== -->
+        <template v-else-if="isInstructor">
+          <section class="hero">
+            <div class="hero-content">
+              <div class="hero-label">
+                <span></span>
+                {{ portalLabel }}
+              </div>
+
+              <h2>
+                {{ greeting }}, {{ welcomeName }}
+                <span>👋</span>
+              </h2>
+
+              <p>
+                Your classes, students and attendance at a glance.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              class="theme-toggle"
+              :aria-pressed="darkMode ? 'true' : 'false'"
+              @click="toggleDarkMode"
+            >
+              {{ darkMode ? 'Light mode' : 'Dark mode' }}
+            </button>
+
+            <div class="hero-orb orb-one"></div>
+            <div class="hero-orb orb-two"></div>
+          </section>
+
+          <section class="stats-grid">
+            <article class="stat-card navy-card">
+              <div class="stat-card-top">
+                <div class="stat-icon navy">♙</div>
+                <span class="stat-tag navy-tag">STUDENTS</span>
+              </div>
+              <div class="stat-body">
+                <span>My students</span>
+                <strong>{{ instructorStudentsCount }}</strong>
+              </div>
+              <div class="stat-footer">
+                <span class="green-dot"></span>
+                Students assigned to you
+              </div>
+              <div class="card-glow navy-glow"></div>
+            </article>
+
+            <article class="stat-card orange-card">
+              <div class="stat-card-top">
+                <div class="stat-icon orange">◷</div>
+                <span class="stat-tag orange-tag">CLASSES</span>
+              </div>
+              <div class="stat-body">
+                <span>Scheduled today</span>
+                <strong>{{ instructorToday.length }}</strong>
+              </div>
+              <div class="stat-footer">
+                <span class="orange-dot"></span>
+                {{ instructorSessionsCount }} sessions in total
+              </div>
+              <div class="card-glow orange-glow"></div>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-card-top">
+                <div class="stat-icon blue">%</div>
+                <span class="stat-tag">ATTENDANCE</span>
+              </div>
+              <div class="stat-body">
+                <span>Student attendance</span>
+                <strong>{{ instructorAttendance.percentage || 0 }}%</strong>
+              </div>
+              <div class="stat-footer">
+                <span class="green-dot"></span>
+                Across your student groups
+              </div>
+              <div class="card-glow blue-glow"></div>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-card-top">
+                <div class="stat-icon green">✎</div>
+                <span class="stat-tag green-tag">LEAVE</span>
+              </div>
+              <div class="stat-body">
+                <span>Pending requests</span>
+                <strong>{{ instructorPendingLeaves.length }}</strong>
+              </div>
+              <div class="stat-footer">
+                <span class="orange-dot"></span>
+                Awaiting your review
+              </div>
+              <div class="card-glow green-glow"></div>
+            </article>
+          </section>
+
+          <section class="insight-strip">
+            <article class="insight-card navy-insight">
+              <span class="insight-label">TODAY'S CLASSES</span>
+              <ul v-if="instructorToday.length" class="insight-session-list">
+                <li
+                  v-for="(session, index) in instructorToday.slice(0, 3)"
+                  :key="session.id || 'session-' + index"
+                >
+                  <strong>{{ session.course || 'Class' }}</strong>
+                  <span>
+                    {{ session.fromTime }} – {{ session.toTime }}
+                    · {{ session.studentGroup }}
+                  </span>
+                </li>
+              </ul>
+              <p v-else class="insight-empty">No classes scheduled for today.</p>
+            </article>
+
+            <article class="insight-card orange-insight">
+              <span class="insight-label">NOTICE BOARD</span>
+              <ul v-if="instructorPendingLeaves.length" class="insight-notice-list">
+                <li
+                  v-for="(leave, index) in instructorPendingLeaves.slice(0, 3)"
+                  :key="leave.id || 'leave-' + index"
+                >
+                  <strong>{{ leave.studentName || 'Leave request' }}</strong>
+                  <span>{{ leave.reason || 'Pending leave request' }}</span>
+                </li>
+              </ul>
+              <p v-else class="insight-empty">No pending leave requests.</p>
+            </article>
+          </section>
+        </template>
+
+        <!-- =================================================
+             ADMIN DASHBOARD (staff only)
+             isStudent/isInstructor are both false for an
+             unresolved context, so this branch is gated on
+             isStaff instead of !isStudent.
+        ================================================== -->
+        <template v-else-if="isStaff">
+
+        <!-- =================================================
+             HERO
+        ================================================== -->
+        <section class="hero">
+
+          <div class="hero-content">
+
+            <div class="hero-label">
+              <span></span>
+              {{ portalLabel }}
+            </div>
+
+            <h2>
+              {{ greeting }}, {{ welcomeName }}
+              <span>👋</span>
+            </h2>
+
+            <p>
+              A live overview of students, teaching staff,
+              fee collection and attendance.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            class="theme-toggle"
+            :aria-pressed="darkMode ? 'true' : 'false'"
+            @click="toggleDarkMode"
+          >
+            {{ darkMode ? 'Light mode' : 'Dark mode' }}
+          </button>
+
+          <div class="hero-orb orb-one"></div>
+          <div class="hero-orb orb-two"></div>
+
+        </section>
+
+        <section class="insight-strip">
+          <article class="insight-card navy-insight">
+            <span class="insight-label">ATTENDANCE SUMMARY</span>
+            <strong v-if="adminStats.attendance.available">
+              {{ adminStats.attendance.percentage }}%
+            </strong>
+            <strong v-else class="insight-na">—</strong>
+            <p v-if="adminStats.attendance.available">
+              {{ adminStats.attendance.present_days }} of
+              {{ adminStats.attendance.recorded_days }} student-days present ·
+              {{ adminStats.attendance.absent_students }} students absent
+            </p>
+            <p v-else>
+              No submitted attendance in this period
+            </p>
+          </article>
+
+          <article class="insight-card orange-insight">
+            <span class="insight-label">FEES DUE</span>
+            <strong>
+              {{ formatCompactCurrency(adminStats.fees.outstanding) }}
+            </strong>
+            <p>
+              Outstanding ·
+              {{ adminPeriodLabel || 'posted invoices' }}
+            </p>
+          </article>
+
+          <article class="insight-card notice-insight">
+            <span class="insight-label">NOTICE BOARD</span>
+            <ul class="insight-notice-list">
+              <li
+                v-for="(notice, index) in adminNotices"
+                :key="'notice-' + index"
+              >
+                <strong>{{ notice.title }}</strong>
+                <span>{{ notice.detail }}</span>
+              </li>
+            </ul>
+          </article>
+        </section>
+
+        <!-- =================================================
+             ERROR
+        ================================================== -->
+        <div
+          v-if="error"
+          class="error-alert"
+        >
+          <strong>
+            Dashboard error
+          </strong>
+
+          <span>
+            {{ error }}
+          </span>
+
+          <button
+            type="button"
+            @click="refreshDashboard"
+          >
+            Try again
+          </button>
+        </div>
+
+        <!-- =================================================
+             DATE RANGE FILTERS (admin)
+        ================================================== -->
+        <section class="toolbar-panel admin-filter-panel">
+
+          <div class="toolbar-header">
+
+            <div>
+              <span class="eyebrow">
+                FILTERS
+              </span>
+
+              <h3>
+                Reporting period
+              </h3>
+            </div>
+
+            <span
+              v-if="hasCustomAdminRange"
+              class="filter-badge"
+            >
+              Filtered
+            </span>
+
+          </div>
+
+          <div class="toolbar-fields">
+
+            <label class="filter-field">
+              <span>Start date</span>
+
+              <input
+                v-model="adminFilters.startDate"
+                type="date"
+                :disabled="adminLoading"
+              />
+            </label>
+
+            <label class="filter-field">
+              <span>End date</span>
+
+              <input
+                v-model="adminFilters.endDate"
+                type="date"
+                :disabled="adminLoading"
+              />
+            </label>
+
+          </div>
+
+          <div class="toolbar-actions">
+
+            <button
+              type="button"
+              class="primary-btn"
+              :disabled="adminLoading"
+              @click="applyAdminFilter"
+            >
+              Apply Filter
+            </button>
+
+            <button
+              type="button"
+              class="secondary-btn"
+              :disabled="adminLoading"
+              @click="resetAdminFilters"
+            >
+              Reset
+            </button>
+
+            <span
+              v-if="adminLoading"
+              class="filter-status"
+              role="status"
+            >
+              Updating…
+            </span>
+
+          </div>
+
+          <p
+            v-if="filterError"
+            class="filter-error"
+            role="alert"
+          >
+            {{ filterError }}
+          </p>
+
+        </section>
+
+        <!-- =================================================
+             SUMMARY CARDS
+        ================================================== -->
+        <section
+          class="stats-grid"
+          :class="{ 'is-updating': adminLoading }"
+        >
+
+          <!-- Card 1 — Students -->
+          <article
+            class="stat-card blue-card clickable-card"
+            role="link"
+            tabindex="0"
+            aria-label="Open the student list"
+            @click="navigateToDesk('/desk/student')"
+            @keydown.enter.prevent="navigateToDesk('/desk/student')"
+            @keydown.space.prevent="navigateToDesk('/desk/student')"
+          >
+
+            <div class="stat-card-top">
+              <div class="stat-icon blue">
+                ♙
+              </div>
+
+              <span class="stat-tag">
+                STUDENTS
+              </span>
+            </div>
+
+            <div class="stat-body tri-metric">
+
+              <div>
+                <span>
+                  Total Students
+                </span>
+
+                <strong>
+                  {{ adminStats.students.total }}
+                </strong>
+              </div>
+
+              <div>
+                <span>
+                  Present
+                </span>
+
+                <strong>
+                  {{ adminStats.students.present_records }}
+                </strong>
+              </div>
+
+              <div>
+                <span>
+                  Absent
+                </span>
+
+                <strong>
+                  {{ adminStats.students.absent_records }}
+                </strong>
+              </div>
+
+            </div>
+
+            <div class="stat-footer">
+              <span class="green-dot"></span>
+
+              Enabled students ·
+              attendance {{ adminRangeLabel || 'this month' }}
+            </div>
+
+            <div class="card-glow blue-glow"></div>
+
+          </article>
+
+          <!-- Card 2 — Teachers -->
+          <article
+            class="stat-card green-card clickable-card"
+            role="link"
+            tabindex="0"
+            aria-label="Open the instructor list"
+            @click="navigateToDesk('/desk/instructor')"
+            @keydown.enter.prevent="navigateToDesk('/desk/instructor')"
+            @keydown.space.prevent="navigateToDesk('/desk/instructor')"
+          >
+
+            <div class="stat-card-top">
+              <div class="stat-icon green">
+                ★
+              </div>
+
+              <span class="stat-tag green-tag">
+                TEACHERS
+              </span>
+            </div>
+
+            <div class="stat-body tri-metric">
+
+              <div>
+                <span>
+                  Total Teachers
+                </span>
+
+                <strong>
+                  {{ adminStats.teachers.total }}
+                </strong>
+              </div>
+
+              <div>
+                <span>
+                  Present
+                </span>
+
+                <strong>
+                  {{ adminStats.teachers.present }}
+                </strong>
+              </div>
+
+              <div>
+                <span>
+                  Absent
+                </span>
+
+                <strong>
+                  {{ adminStats.teachers.absent }}
+                </strong>
+              </div>
+
+            </div>
+
+            <div
+              class="stat-footer"
+              :title="adminStats.teachers.note"
+            >
+              <span class="orange-dot"></span>
+
+              <template v-if="adminStats.teachers.present_available">
+                Active instructors ·
+                {{ adminStats.teachers.linked_employees }}
+                linked to HR attendance
+              </template>
+
+              <template v-else>
+                {{ adminStats.teachers.note }}
+              </template>
+            </div>
+
+            <div class="card-glow green-glow"></div>
+
+          </article>
+
+          <!-- Card 3 — Fees -->
+          <article
+            class="stat-card orange-card clickable-card"
+            role="link"
+            tabindex="0"
+            aria-label="Open the sales invoice list"
+            @click="navigateToDesk('/desk/sales-invoice')"
+            @keydown.enter.prevent="navigateToDesk('/desk/sales-invoice')"
+            @keydown.space.prevent="navigateToDesk('/desk/sales-invoice')"
+          >
+
+            <div class="stat-card-top">
+              <div class="stat-icon orange">
+                ₹
+              </div>
+
+              <span class="stat-tag orange-tag">
+                FEES
+              </span>
+            </div>
+
+            <div class="stat-body dual-metric">
+
+              <div>
+                <span>
+                  Fees Collected
+                </span>
+
+                <strong>
+                  {{
+                    formatCompactCurrency(
+                      adminStats.fees.collected
+                    )
+                  }}
+                </strong>
+              </div>
+
+              <div>
+                <span>
+                  Fees Due
+                </span>
+
+                <strong>
+                  {{
+                    formatCompactCurrency(
+                      adminStats.fees.outstanding
+                    )
+                  }}
+                </strong>
+              </div>
+
+            </div>
+
+            <div class="stat-footer">
+              <span
+                :class="
+                  adminStats.fees.outstanding > 0
+                    ? 'orange-dot'
+                    : 'green-dot'
+                "
+              ></span>
+
+              {{ adminPeriodLabel || 'Posted payments' }}
+            </div>
+
+            <div class="card-glow orange-glow"></div>
+
+          </article>
+
+          <!-- Card 4 — Attendance -->
+          <article
+            class="stat-card navy-card clickable-card"
+            role="link"
+            tabindex="0"
+            aria-label="Open the student attendance list"
+            @click="navigateToDesk('/desk/student-attendance')"
+            @keydown.enter.prevent="navigateToDesk('/desk/student-attendance')"
+            @keydown.space.prevent="navigateToDesk('/desk/student-attendance')"
+          >
+
+            <div class="stat-card-top">
+              <div class="stat-icon navy">
+                %
+              </div>
+
+              <span class="stat-tag navy-tag">
+                ATTENDANCE
+              </span>
+            </div>
+
+            <div class="stat-body">
+              <span>
+                Student attendance
+              </span>
+
+              <strong v-if="adminStats.attendance.available">
+                {{ adminStats.attendance.percentage }}%
+              </strong>
+
+              <strong v-else class="na-value">
+                No records
+              </strong>
+            </div>
+
+            <div class="stat-footer">
+              <span class="green-dot"></span>
+
+              <template v-if="adminStats.attendance.available">
+                {{ adminStats.attendance.present_days }}
+                of {{ adminStats.attendance.recorded_days }}
+                student-days present ·
+                {{ adminStats.attendance.absent_students }}
+                students absent
+              </template>
+
+              <template v-else>
+                No submitted attendance in this period
+              </template>
+            </div>
+
+            <div class="card-glow navy-glow"></div>
+
+          </article>
+
+        </section>
+
+        <!-- =================================================
+             CHARTS + QUICK ACTIONS
+        ================================================== -->
+        <section
+          class="dashboard-layout"
+          :class="{ 'is-updating': adminLoading }"
+        >
+
+          <div class="dashboard-main">
+
+            <!-- =============================================
+                 CHART 1 — FEES COLLECTED
+            ============================================== -->
+            <article
+              class="panel chart-panel clickable-card"
+              role="link"
+              tabindex="0"
+              aria-label="Open the sales invoice list"
+              @click="navigateToDesk('/desk/sales-invoice')"
+              @keydown.enter.prevent="navigateToDesk('/desk/sales-invoice')"
+              @keydown.space.prevent="navigateToDesk('/desk/sales-invoice')"
+            >
+
+              <div class="panel-header">
+
+                <div class="panel-title">
+
+                  <div class="panel-icon blue">
+                    ₹
+                  </div>
+
+                  <div>
+                    <h3>
+                      Fees Collected
+                    </h3>
+
+                    <p>
+                      Monthly payment allocations
+                      · {{ adminPeriodLabel }}
+                    </p>
+                  </div>
+
+                </div>
+
+                <div class="panel-total">
+                  <span>
+                    TOTAL COLLECTED
+                  </span>
+
+                  <strong>
+                    {{ formatCurrency(adminStats.fees.collected) }}
+                  </strong>
+                </div>
+
+              </div>
+
+              <div class="chart">
+
+                <div class="chart-y">
+                  <span
+                    v-for="(label, index) in feesChartAxis"
+                    :key="`fee-y-${index}`"
+                  >
+                    {{ label }}
+                  </span>
+                </div>
+
+                <div class="chart-grid">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </div>
+
+                <div class="chart-bars">
+
+                  <div
+                    v-for="month in adminStats.charts.fees_collected"
+                    :key="month.month"
+                    class="chart-item"
+                  >
+
+                    <div class="chart-tooltip">
+                      {{ month.label }}
+                      · {{ formatCurrency(month.amount) }}
+                    </div>
+
+                    <div class="bar-area">
+
+                      <div
+                        class="bar"
+                        :style="{
+                          height:
+                            `${getFeesBarHeight(month.amount)}%`
+                        }"
+                      >
+                        <div class="bar-highlight"></div>
+                      </div>
+
+                    </div>
+
+                    <span>
+                      {{ month.short }}
+                    </span>
+
+                  </div>
+
+                  <div
+                    v-if="!adminStats.charts.fees_collected.length"
+                    class="chart-empty"
+                  >
+                    No fee collection data available for this period.
+                  </div>
+
+                </div>
+
+              </div>
+
+            </article>
+
+            <!-- =============================================
+                 CHART 2 — ATTENDANCE
+            ============================================== -->
+            <article
+              class="panel chart-panel clickable-card"
+              role="link"
+              tabindex="0"
+              aria-label="Open the student attendance list"
+              @click="navigateToDesk(attendanceDeskUrl)"
+              @keydown.enter.prevent="navigateToDesk(attendanceDeskUrl)"
+              @keydown.space.prevent="navigateToDesk(attendanceDeskUrl)"
+            >
+
+              <div class="panel-header">
+
+                <div class="panel-title">
+
+                  <div class="panel-icon navy">
+                    %
+                  </div>
+
+                  <div>
+                    <h3>
+                      Attendance
+                    </h3>
+
+                    <p>
+                      Monthly present vs absent students
+                      · {{ adminPeriodLabel }}
+                    </p>
+                  </div>
+
+                </div>
+
+                <div class="panel-total">
+                  <span>
+                    OVERALL
+                  </span>
+
+                  <strong v-if="adminStats.attendance.available">
+                    {{ adminStats.attendance.percentage }}%
+                  </strong>
+
+                  <strong v-else>
+                    —
+                  </strong>
+
+                  <strong
+                    v-if="adminStats.attendance.available"
+                    class="attendance-totals"
+                  >
+                    <span>Present {{ attendanceTotals.present }}</span>
+                    <i aria-hidden="true">·</i>
+                    <span>Absent {{ attendanceTotals.absent }}</span>
+                  </strong>
+                </div>
+
+              </div>
+
+              <div class="chart-legend">
+                <span class="legend-item">
+                  <i class="legend-dot present-dot"></i>Present
+                </span>
+                <span class="legend-item">
+                  <i class="legend-dot absent-dot"></i>Absent
+                </span>
+              </div>
+
+              <div class="chart">
+
+                <div class="chart-y">
+                  <span
+                    v-for="(label, index) in attendanceChartAxis"
+                    :key="`att-y-${index}`"
+                  >
+                    {{ label }}
+                  </span>
+                </div>
+
+                <div class="chart-grid">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </div>
+
+                <div class="chart-bars">
+
+                  <div
+                    v-for="month in adminStats.charts.attendance"
+                    :key="month.month"
+                    class="chart-item"
+                  >
+
+                    <div class="chart-tooltip">
+                      {{ attendanceTooltip(month) }}
+                    </div>
+
+                    <div class="bar-area dual-bar">
+
+                      <div
+                        class="bar bar-present"
+                        :style="{
+                          height:
+                            `${getPresentBarHeight(month.present_days)}%`
+                        }"
+                      >
+                        <div class="bar-highlight"></div>
+                      </div>
+
+                      <div
+                        class="bar bar-absent"
+                        :style="{
+                          height:
+                            `${getAbsentBarHeight(month.absent_days)}%`
+                        }"
+                      >
+                        <div class="bar-highlight"></div>
+                      </div>
+
+                    </div>
+
+                    <span>
+                      {{ month.short }}
+                    </span>
+
+                  </div>
+
+                  <div
+                    v-if="!hasAttendanceChartData"
+                    class="chart-empty"
+                  >
+                    No submitted attendance records for this period.
+                  </div>
+
+                </div>
+
+              </div>
+
+            </article>
+
+          </div>
+
+          <!-- =============================================
+               QUICK ACTIONS
+          ============================================== -->
+          <aside class="quick-actions-panel">
+
+            <h3>
+              Quick Actions
+            </h3>
+
+            <p>
+              Jump straight to common administrative tasks
+            </p>
+
+           <a
+  href="/desk/student-applicant/new-student-applicant-prmpkqagiy"
+  class="quick-action-card"
+  onclick="window.top.location.href=this.href; return false;"
+>
+
+              <div class="quick-action-icon application">
+                ✎
+              </div>
+
+              <div>
+                <strong>
+                  Add Student Application
+                </strong>
+
+                <span>
+                  Create a new student applicant record
+                </span>
+              </div>
+
+              <b>
+                →
+              </b>
+
+            </a>
+
+            <a
+  href="/desk/instructor/new-instructor-tmjocfaadi"
+  class="quick-action-card"
+  onclick="window.top.location.href=this.href; return false;"
+>
+
+              <div class="quick-action-icon teacher">
+                ★
+              </div>
+
+              <div>
+                <strong>
+                  Add Teacher
+                </strong>
+
+                <span>
+                  Manage instructor records
+                </span>
+              </div>
+
+              <b>
+                →
+              </b>
+
+            </a>
+
+           <a
+  href="/desk/query-report/Student%20Fee%20Collection"
+  class="quick-action-card"
+  onclick="window.top.location.href=this.href; return false;"
+>
+
+              <div class="quick-action-icon fees">
+                ₹
+              </div>
+
+              <div>
+                <strong>
+                  Fee Reports
+                </strong>
+
+                <span>
+                  View collections and outstanding fees
+                </span>
+              </div>
+
+              <b>
+                →
+              </b>
+
+            </a>
+
+          </aside>
+
+        </section>
+        </template>
+
+        <StudentDashboard v-else-if="isStudent" />  
+
+      </div>
+
+    </main>
+
+  </div>
+</template>
+
+<script>
+import Sidebar from '@/components/Sidebar.vue'
+import StudentDashboard from '@/pages/StudentDashboard.vue'
+import { getContext, isInstructorUser, isStaffUser, isStudentUser } from '@/lib/context'
+
+function readDashboardTheme() {
+  try {
+    return localStorage.getItem('omkar-dashboard-theme') === 'dark'
+  } catch {
+    return false
+  }
+}
+
+/*
+ * Default reporting window: the 1st of the current month through today.
+ *
+ * Matches the backend default of dashboard.get_admin_dashboard, so the
+ * date inputs always show the range the dashboard is actually using and
+ * Reset returns to that same window instead of clearing it.
+ */
+function defaultAdminRange() {
+  const today = new Date()
+  const start = new Date(today.getFullYear(), today.getMonth(), 1)
+
+  const toIso = date =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+      date.getDate()
+    ).padStart(2, '0')}`
+
+  return { start: toIso(start), end: toIso(today) }
+}
+
+export default {
+  name: 'Home',
+
+  components: {
+    Sidebar,
+    StudentDashboard,
+  },
+
+  data() {
+    const adminRange = defaultAdminRange()
+
+    return {
+      loading: true,
+
+      darkMode: readDashboardTheme(),
+
+      error: null,
+
+      context: null,
+
+      studentDashboard: null,
+
+      dashboard: {
+        mode: null,
+      },
+
+      adminStats: {
+        period: null,
+
+        students: {
+          total: 0,
+          present: 0,
+          absent: 0,
+          present_records: 0,
+          absent_records: 0,
+          present_today: 0,
+          attendance_date: '',
+        },
+
+        teachers: {
+          total: 0,
+          present: 0,
+          absent: 0,
+          present_records: 0,
+          absent_records: 0,
+          linked_employees: 0,
+          present_available: false,
+          note: '',
+        },
+
+        fees: {
+          collected: 0,
+          outstanding: 0,
+        },
+
+        attendance: {
+          percentage: null,
+          present_days: 0,
+          absent_days: 0,
+          recorded_days: 0,
+          absent_records: 0,
+          absent_students: 0,
+          available: false,
+        },
+
+        charts: {
+          fees_collected: [],
+          attendance: [],
+        },
+      },
+
+      adminFilters: {
+        startDate: adminRange.start,
+        endDate: adminRange.end,
+      },
+
+      adminAppliedRange: {
+        start: '',
+        end: '',
+      },
+
+      adminLoading: false,
+
+      adminRequestSeq: 0,
+
+      filterError: null,
+
+      profileTabs: ['Personal', 'Contact', 'Academic'],
+
+      activeProfileTab: 'Personal',
+
+      profilePhotoBroken: false,
+
+    }
+  },
+
+  computed: {
+    isStudent() {
+      if (this.context) {
+        return isStudentUser(this.context)
+      }
+
+      return this.dashboard?.mode === 'student'
+    },
+
+    isInstructor() {
+      if (this.context) {
+        return isInstructorUser(this.context)
+      }
+
+      return this.dashboard?.mode === 'instructor'
+    },
+
+    isStaff() {
+      if (this.context) {
+        return isStaffUser(this.context)
+      }
+
+      return this.dashboard?.mode === 'staff'
+    },
+
+    instructorGroups() {
+      return Array.isArray(this.dashboard?.groups)
+        ? this.dashboard.groups
+        : []
+    },
+
+    instructorToday() {
+      return Array.isArray(this.dashboard?.today_sessions)
+        ? this.dashboard.today_sessions
+        : []
+    },
+
+    instructorPendingLeaves() {
+      return Array.isArray(this.dashboard?.pending_leave_requests)
+        ? this.dashboard.pending_leave_requests.slice(0, 10)
+        : []
+    },
+
+    instructorStudentsCount() {
+      return this.dashboard?.students_count || 0
+    },
+
+    instructorSessionsCount() {
+      return this.dashboard?.sessions_count || 0
+    },
+
+    instructorAttendance() {
+      return this.dashboard?.attendance || {}
+    },
+
+    studentProfile() {
+      return (
+        this.studentDashboard?.profile ||
+        this.context?.student ||
+        {}
+      )
+    },
+
+    studentDisplayName() {
+      return (
+        this.studentProfile.student_name ||
+        this.context?.full_name ||
+        'Student'
+      )
+    },
+
+    studentInitials() {
+      return this.getInitials(this.studentDisplayName)
+    },
+
+    profilePhoto() {
+      if (this.profilePhotoBroken) {
+        return ''
+      }
+
+      return this.studentProfile.image || ''
+    },
+
+    profileFullName() {
+      const parts = [
+        this.studentProfile.first_name,
+        this.studentProfile.middle_name,
+        this.studentProfile.last_name,
+      ].filter(Boolean)
+
+      if (parts.length) {
+        return parts.join(' ')
+      }
+
+      return (
+        this.studentProfile.student_name ||
+        this.context?.full_name ||
+        ''
+      )
+    },
+
+    primaryGuardian() {
+      const guardians = this.studentProfile.guardians
+
+      if (Array.isArray(guardians) && guardians.length) {
+        return guardians[0]
+      }
+
+      return {}
+    },
+
+    profileAddress() {
+      const parts = [
+        this.studentProfile.address_line_1,
+        this.studentProfile.address_line_2,
+        this.studentProfile.city,
+        this.studentProfile.state,
+        this.studentProfile.pincode,
+        this.studentProfile.country,
+      ].filter(Boolean)
+
+      return parts.join(', ')
+    },
+
+    profileGroups() {
+      const groups = this.studentProfile.groups
+
+      return Array.isArray(groups) ? groups : []
+    },
+
+    studentAttendance() {
+      return this.studentDashboard?.attendance || {}
+    },
+
+    studentFees() {
+      return this.studentDashboard?.fees || {}
+    },
+
+    studentFeesRows() {
+      const rows = this.studentFees.fees
+
+      return Array.isArray(rows) ? rows.slice(0, 6) : []
+    },
+
+    studentUpcoming() {
+      const rows = this.studentDashboard?.timetable
+
+      return Array.isArray(rows) ? rows.slice(0, 6) : []
+    },
+
+    studentLeaveRows() {
+      const rows = this.studentDashboard?.leave_applications
+
+      return Array.isArray(rows) ? rows.slice(0, 6) : []
+    },
+
+    pendingLeaveCount() {
+      return this.studentLeaveRows.filter(
+        row => row.status === 'Pending'
+      ).length
+    },
+
+    nextClassLabel() {
+      const session = this.studentUpcoming[0]
+
+      if (!session) {
+        return 'None scheduled'
+      }
+
+      return `${this.formatDate(session.date)} ${session.fromTime || ''}`
+    },
+
+    adminPeriodLabel() {
+      const period = this.adminStats?.period
+
+      if (!period?.from_date || !period?.to_date) {
+        return ''
+      }
+
+      return `${period.label} · ${this.formatDate(period.from_date)} – ${this.formatDate(period.to_date)}`
+    },
+
+    adminRangeLabel() {
+      const period = this.adminStats?.period
+
+      if (!period?.from_date || !period?.to_date) {
+        return ''
+      }
+
+      return `${this.formatDate(period.from_date)} – ${this.formatDate(period.to_date)}`
+    },
+
+    hasCustomAdminRange() {
+      return this.adminStats?.period?.source === 'custom'
+    },
+
+    attendanceDeskUrl() {
+      /*
+       * Desk list view behind the Attendance graph card: submitted
+       * (docstatus 1) attendance rows for the default admin group.
+       * Kept as a computed so the query string never has to be
+       * HTML-escaped inside the template attribute.
+       */
+      return '/desk/student-attendance?docstatus=1&student_group=2026-27+CSE+-+Programming+Fundamentals'
+    },
+
+    chartFeesMax() {
+      const series = this.adminStats?.charts?.fees_collected || []
+
+      return series.reduce(
+        (max, month) =>
+          Math.max(max, Number(month.amount) || 0),
+        0
+      )
+    },
+
+    feesChartAxis() {
+      const max = this.chartFeesMax
+
+      return [
+        this.formatCompactCurrency(max),
+        this.formatCompactCurrency(max * 0.75),
+        this.formatCompactCurrency(max * 0.5),
+        this.formatCompactCurrency(max * 0.25),
+        '0',
+      ]
+    },
+
+    attendanceChartMax() {
+      const series = this.adminStats?.charts?.attendance || []
+
+      return series.reduce(
+        (max, month) =>
+          Math.max(
+            max,
+            Number(month.present_days) || 0,
+            Number(month.absent_days) || 0
+          ),
+        0
+      )
+    },
+
+    attendanceChartAxis() {
+      const max = this.attendanceChartMax
+
+      return [
+        this.formatChartCount(max),
+        this.formatChartCount(max * 0.75),
+        this.formatChartCount(max * 0.5),
+        this.formatChartCount(max * 0.25),
+        '0',
+      ]
+    },
+
+    attendanceTotals() {
+      const attendance = this.adminStats?.attendance || {}
+
+      const present = Number(attendance.present_days) || 0
+      const absent = Number(attendance.absent_days) || 0
+
+      if (present || absent) {
+        return { present, absent }
+      }
+
+      const series = this.adminStats?.charts?.attendance || []
+
+      return series.reduce(
+        (totals, month) => {
+          totals.present += Number(month.present_days) || 0
+          totals.absent += Number(month.absent_days) || 0
+
+          return totals
+        },
+        { present: 0, absent: 0 }
+      )
+    },
+
+    hasAttendanceChartData() {
+      const series = this.adminStats?.charts?.attendance || []
+
+      return series.some(
+        month =>
+          (Number(month.present_days) || 0) +
+            (Number(month.absent_days) || 0) >
+          0
+      )
+    },
+
+    welcomeRole() {
+      if (this.isStudent) {
+        return 'Student'
+      }
+
+      if (this.isInstructor) {
+        return 'Teacher'
+      }
+
+      if (this.isStaff) {
+        return 'Admin'
+      }
+
+      return 'Education portal'
+    },
+
+    welcomeName() {
+      if (this.isStudent) {
+        return this.studentDisplayName
+      }
+
+      if (this.isInstructor) {
+        return (
+          this.dashboard?.instructor?.name ||
+          this.context?.full_name ||
+          'Teacher'
+        )
+      }
+
+      return this.context?.full_name || 'Admin'
+    },
+
+    portalLabel() {
+      return `${this.welcomeRole.toUpperCase()} PORTAL`
+    },
+
+    adminNotices() {
+      const notices = []
+      const outstanding = Number(this.adminStats?.fees?.outstanding) || 0
+
+      if (outstanding) {
+        notices.push({
+          title: 'Fees due',
+          detail: `${this.formatCompactCurrency(outstanding)} outstanding · ${this.adminPeriodLabel || 'posted invoices'}`,
+        })
+      }
+
+      if (this.adminStats?.attendance?.available) {
+        notices.push({
+          title: 'Attendance',
+          detail: `${this.adminStats.attendance.percentage}% recorded · ${this.adminStats.attendance.present_days} of ${this.adminStats.attendance.recorded_days} student-days present`,
+        })
+      }
+
+      if (this.adminStats?.teachers?.note) {
+        notices.push({
+          title: 'Teaching staff',
+          detail: this.adminStats.teachers.note,
+        })
+      }
+
+      if (!notices.length) {
+        notices.push({
+          title: 'Notice board',
+          detail: 'No new announcements for this period.',
+        })
+      }
+
+      return notices.slice(0, 3)
+    },
+
+    greeting() {
+      const hour = new Date().getHours()
+
+      if (hour >= 5 && hour < 12) {
+        return 'Good morning'
+      }
+
+      if (hour >= 12 && hour < 17) {
+        return 'Good afternoon'
+      }
+
+      if (hour >= 17 && hour < 21) {
+        return 'Good evening'
+      }
+
+      return 'Good night'
+    },
+  },
+
+  mounted() {
+  this.loadDashboard()
+  this.$nextTick(() => {
+    this.reportDashboardHeight()
+  })
+
+  this._dashboardResizeObserver = new ResizeObserver(() => {
+    this.reportDashboardHeight()
+  })
+
+  this._dashboardResizeObserver.observe(this.$el)
+  window.addEventListener('resize', this.reportDashboardHeight)
+},
+
+beforeUnmount() {
+  if (this._dashboardResizeObserver) {
+    this._dashboardResizeObserver.disconnect()
+  }
+
+  window.removeEventListener('resize', this.reportDashboardHeight)
+},
+
+  methods: {
+    
+reportDashboardHeight() {
+  this.$nextTick(() => {
+    const height = Math.ceil(
+      Math.max(
+        this.$el.scrollHeight,
+        this.$el.offsetHeight
+      )
+    )
+
+    window.parent.postMessage(
+      {
+        type: 'education-dashboard-height',
+        height
+      },
+      window.location.origin
+    )
+  })
+},
+
+    async refreshDashboard() {
+      await this.loadDashboard()
+    },
+
+    toggleDarkMode() {
+      this.darkMode = !this.darkMode
+
+      try {
+        localStorage.setItem(
+          'omkar-dashboard-theme',
+          this.darkMode ? 'dark' : 'light'
+        )
+      } catch {}
+    },
+
+    async fetchJson(url) {
+      const response = await fetch(
+        url,
+        {
+          credentials: 'include',
+
+          headers: {
+            Accept: 'application/json',
+          },
+        }
+      )
+
+      let result = null
+
+      try {
+        result = await response.json()
+      } catch (jsonError) {
+        throw new Error(
+          `Invalid response received from ${url}`
+        )
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          result?.exception ||
+          result?.message ||
+          `Request failed with status ${response.status}`
+        )
+      }
+
+      return result
+    },
+    async loadDashboard() {
+      this.loading = true
+      this.error = null
+
+      try {
+        this.context = await getContext()
+
+        // StudentDashboard.vue loads student data independently.
+        if (isStudentUser(this.context)) {
+          this.dashboard = {
+            ...this.dashboard,
+            mode: 'student',
+          }
+          return
+        }
+
+        if (isStaffUser(this.context)) {
+          await this.loadAdminStats()
+
+          this.dashboard = {
+            ...this.dashboard,
+            mode: 'staff',
+          }
+          return
+        }
+
+        // Instructor dashboard remains loaded by Home.vue.
+        const dashboardResult = await this.fetchJson(
+          '/api/method/omkar_edu_portal.api.education.get_dashboard'
+        )
+
+        if (dashboardResult?.message) {
+          this.dashboard = {
+            ...this.dashboard,
+            ...dashboardResult.message,
+          }
+        }
+      } catch (error) {
+        console.error('Dashboard API error:', error)
+        this.error =
+          error?.message ||
+          'Unable to load dashboard data.'
+      } finally {
+        this.loading = false
+      }
+    },
+
+    async loadAdminStats() {
+      /*
+       * Each request takes a sequence number. Only the newest
+       * request may write into adminStats, so a slow, stale
+       * response can never overwrite a newer filter selection.
+       */
+      const requestId = ++this.adminRequestSeq
+
+      this.adminLoading = true
+      this.filterError = null
+
+      try {
+        const params = new URLSearchParams()
+
+        if (this.adminAppliedRange.start) {
+          params.set('start_date', this.adminAppliedRange.start)
+        }
+
+        if (this.adminAppliedRange.end) {
+          params.set('end_date', this.adminAppliedRange.end)
+        }
+
+        const query = params.toString()
+          ? `?${params.toString()}`
+          : ''
+
+        const adminResult = await this.fetchJson(
+          `/api/method/omkar_edu_portal.api.dashboard.get_admin_dashboard${query}`
+        )
+
+        if (requestId !== this.adminRequestSeq) {
+          return
+        }
+
+        this.adminStats = this.normalizeAdminStats(
+          adminResult?.message
+        )
+      } catch (error) {
+        if (requestId !== this.adminRequestSeq) {
+          return
+        }
+
+        console.error('Dashboard API error:', error)
+        this.error =
+          error?.message ||
+          'Unable to load dashboard data.'
+      } finally {
+        if (requestId === this.adminRequestSeq) {
+          this.adminLoading = false
+        }
+      }
+    },
+
+    applyAdminFilter() {
+      this.filterError = null
+
+      const start = String(this.adminFilters.startDate || '').trim()
+      const end = String(this.adminFilters.endDate || '').trim()
+
+      if (!start || !end) {
+        this.filterError = 'Select both a start date and an end date.'
+        return
+      }
+
+      const startParsed = new Date(start)
+      const endParsed = new Date(end)
+
+      if (
+        Number.isNaN(startParsed.getTime()) ||
+        Number.isNaN(endParsed.getTime())
+      ) {
+        this.filterError = 'Enter valid dates for both fields.'
+        return
+      }
+
+      // ISO yyyy-mm-dd strings compare correctly as strings.
+      if (start > end) {
+        this.filterError = 'Start date must be on or before the end date.'
+        return
+      }
+
+      this.adminAppliedRange = { start, end }
+      this.loadAdminStats()
+    },
+
+    resetAdminFilters() {
+      const adminRange = defaultAdminRange()
+
+      this.filterError = null
+      this.adminAppliedRange = { start: '', end: '' }
+      this.adminFilters = {
+        startDate: adminRange.start,
+        endDate: adminRange.end,
+      }
+      this.loadAdminStats()
+    },
+
+    navigateToDesk(path) {
+      /*
+       * The dashboard runs inside the Desk iframe; navigate the
+       * top window so the whole desk changes page.
+       */
+      const target = window.top || window
+
+      try {
+        target.location.href = path
+      } catch (error) {
+        window.location.href = path
+      }
+    },
+
+    normalizeAdminStats(message) {
+      const data =
+        message && typeof message === 'object'
+          ? message
+          : {}
+
+      return {
+        period: data.period || null,
+
+        students: {
+          total: Number(data.students?.total) || 0,
+
+          present: Number(data.students?.present) || 0,
+
+          absent: Number(data.students?.absent) || 0,
+
+          present_records:
+            Number(data.students?.present_records) || 0,
+
+          absent_records:
+            Number(data.students?.absent_records) || 0,
+
+          present_today:
+            Number(data.students?.present_today) || 0,
+
+          attendance_date:
+            data.students?.attendance_date || '',
+        },
+
+        teachers: {
+          total: Number(data.teachers?.total) || 0,
+
+          present: Number(data.teachers?.present) || 0,
+
+          absent: Number(data.teachers?.absent) || 0,
+
+          present_records:
+            Number(data.teachers?.present_records) || 0,
+
+          absent_records:
+            Number(data.teachers?.absent_records) || 0,
+
+          linked_employees:
+            Number(data.teachers?.linked_employees) || 0,
+
+          present_available:
+            !!data.teachers?.present_available,
+
+          note: data.teachers?.note || '',
+        },
+
+        fees: {
+          collected:
+            Number(data.fees?.collected) || 0,
+
+          outstanding:
+            Number(data.fees?.outstanding) || 0,
+        },
+
+        attendance: {
+          percentage:
+            data.attendance?.percentage === null ||
+            data.attendance?.percentage === undefined
+              ? null
+              : Number(data.attendance.percentage),
+
+          present_days:
+            Number(data.attendance?.present_days) || 0,
+
+          absent_days:
+            Number(data.attendance?.absent_days) || 0,
+
+          recorded_days:
+            Number(data.attendance?.recorded_days) || 0,
+
+          absent_records:
+            Number(data.attendance?.absent_records) || 0,
+
+          absent_students:
+            Number(data.attendance?.absent_students) || 0,
+
+          available:
+            !!data.attendance?.available,
+        },
+
+        charts: {
+          fees_collected: Array.isArray(
+            data.charts?.fees_collected
+          )
+            ? data.charts.fees_collected
+            : [],
+
+          attendance: Array.isArray(
+            data.charts?.attendance
+          )
+            ? data.charts.attendance
+            : [],
+        },
+      }
+    },
+
+    formatCurrency(value) {
+      return new Intl.NumberFormat(
+        'en-IN',
+        {
+          style: 'currency',
+          currency: 'INR',
+          maximumFractionDigits: 0,
+        }
+      ).format(
+        Number(value) || 0
+      )
+    },
+
+    formatCompactCurrency(value) {
+      const amount =
+        Number(value) || 0
+
+      if (amount >= 10000000) {
+        return `₹${(
+          amount / 10000000
+        ).toFixed(2)}Cr`
+      }
+
+      if (amount >= 100000) {
+        return `₹${(
+          amount / 100000
+        ).toFixed(2)}L`
+      }
+
+      if (amount >= 1000) {
+        return `₹${(
+          amount / 1000
+        ).toFixed(1)}K`
+      }
+
+      return this.formatCurrency(
+        amount
+      )
+    },
+
+    getFeesBarHeight(amount) {
+      const series =
+        this.adminStats?.charts?.fees_collected || []
+
+      const maxAmount = series.reduce(
+        (max, month) =>
+          Math.max(max, Number(month.amount) || 0),
+        0
+      )
+
+      if (!maxAmount) {
+        return 3
+      }
+
+      if (!Number(amount)) {
+        return 3
+      }
+
+      return Math.max(
+        Math.round(
+          (Number(amount) / maxAmount) * 100
+        ),
+        5
+      )
+    },
+
+    getPresentBarHeight(count) {
+      return this.getAttendanceBarHeight(count)
+    },
+
+    getAbsentBarHeight(count) {
+      return this.getAttendanceBarHeight(count)
+    },
+
+    getAttendanceBarHeight(count) {
+      const max = this.attendanceChartMax
+      const value = Number(count)
+
+      if (!max || !Number.isFinite(value) || value <= 0) {
+        return 3
+      }
+
+      return Math.max(
+        Math.min(Math.round((value / max) * 100), 100),
+        5
+      )
+    },
+
+    formatChartCount(value) {
+      const amount = Math.round(Number(value) || 0)
+
+      if (amount >= 100000) {
+        return `${(amount / 1000).toFixed(0)}K`
+      }
+
+      return String(amount)
+    },
+
+    attendanceTooltip(month) {
+      const present = Number(month.present_days) || 0
+      const absent = Number(month.absent_days) || 0
+
+      if (!present && !absent) {
+        return `${month.label}: No records`
+      }
+
+      const percentage =
+        month.percentage === null ||
+        month.percentage === undefined
+          ? null
+          : Number(month.percentage)
+
+      return (
+        `${month.label}: Present ${present} · Absent ${absent}` +
+        (percentage === null ? '' : ` · ${percentage}%`)
+      )
+    },
+
+    getInitials(name) {
+      if (!name) {
+        return '?'
+      }
+
+      const words =
+        String(name)
+          .trim()
+          .split(/\s+/)
+
+      if (words.length === 1) {
+        return words[0]
+          .substring(0, 2)
+          .toUpperCase()
+      }
+
+      return (
+        words[0][0] +
+        words[words.length - 1][0]
+      ).toUpperCase()
+    },
+
+    formatDate(date) {
+      if (!date) {
+        return '-'
+      }
+
+      const parsed =
+        new Date(date)
+
+      if (
+        Number.isNaN(
+          parsed.getTime()
+        )
+      ) {
+        return date
+      }
+
+      return parsed.toLocaleDateString(
+        'en-IN',
+        {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        }
+      )
+    },
+
+    formatDateField(value) {
+      if (!value) {
+        return 'Not provided'
+      }
+
+      const parsed = new Date(value)
+
+      if (Number.isNaN(parsed.getTime())) {
+        return value
+      }
+
+      return parsed.toLocaleDateString(
+        'en-IN',
+        {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        }
+      )
+    },
+
+    statusClass(status) {
+      const value = String(status || '').toLowerCase()
+
+      if (value === 'present' || value === 'paid' || value === 'approved') {
+        return 'chip-green'
+      }
+
+      if (value === 'absent' || value === 'rejected') {
+        return 'chip-red'
+      }
+
+      if (value === 'unpaid' || value === 'pending') {
+        return 'chip-amber'
+      }
+
+      return ''
+    },
+
+    formatDay(date) {
+      if (!date) {
+        return '-'
+      }
+
+      const parsed =
+        new Date(date)
+
+      if (
+        Number.isNaN(
+          parsed.getTime()
+        )
+      ) {
+        return '-'
+      }
+
+      return parsed
+        .getDate()
+        .toString()
+        .padStart(2, '0')
+    },
+
+    formatMonth(date) {
+      if (!date) {
+        return '-'
+      }
+
+      const parsed =
+        new Date(date)
+
+      if (
+        Number.isNaN(
+          parsed.getTime()
+        )
+      ) {
+        return '-'
+      }
+
+      return parsed
+        .toLocaleDateString(
+          'en-IN',
+          {
+            month: 'short',
+          }
+        )
+        .toUpperCase()
+    },
+
+    formatTime(value) {
+      if (!value) {
+        return '-'
+      }
+
+      /*
+       * Frappe time values can arrive as:
+       *
+       * 10:00:00
+       *
+       * or as a Python timedelta
+       * serialized into seconds.
+       */
+
+      if (
+        typeof value === 'string'
+      ) {
+        const parts =
+          value.split(':')
+
+        if (parts.length >= 2) {
+
+          let hour =
+            Number(parts[0]) || 0
+
+          const minute =
+            Number(parts[1]) || 0
+
+          const suffix =
+            hour >= 12
+              ? 'PM'
+              : 'AM'
+
+          hour =
+            hour % 12 || 12
+
+          return `${hour}:${String(
+            minute
+          ).padStart(2, '0')} ${suffix}`
+        }
+
+        return value
+      }
+
+      if (
+        typeof value === 'number'
+      ) {
+
+        const totalSeconds =
+          Math.floor(value)
+
+        const hours =
+          Math.floor(
+            totalSeconds / 3600
+          )
+
+        const minutes =
+          Math.floor(
+            (totalSeconds % 3600) / 60
+          )
+
+        const suffix =
+          hours >= 12
+            ? 'PM'
+            : 'AM'
+
+        const displayHour =
+          hours % 12 || 12
+
+        return `${displayHour}:${String(
+          minutes
+        ).padStart(2, '0')} ${suffix}`
+      }
+
+      return String(value)
+    },
+  },
+}
+</script>
+
+<style scoped>
+
+/* =========================================================
+   MAIN
+========================================================= */
+
+.main {
+  min-width: 0;
+  margin-left: 0;
+  width: 100%;
+}
+/* =========================================================
+   GLOBAL
+========================================================= */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:global(html) {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+:global(body) {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  background: var(--omkar-bg-soft);
+}
+
+:global(#app) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+
+/* =========================================================
+   APP
+========================================================= */
+
+.app-shell {
+  --dashboard-page: var(--omkar-bg-soft);
+  --dashboard-surface: var(--omkar-surface);
+  --dashboard-border: var(--omkar-border);
+  --dashboard-text: var(--omkar-navy);
+  --dashboard-muted: var(--omkar-text-muted-light);
+
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  overflow-x: hidden;
+  color: var(--dashboard-text);
+  background: var(--dashboard-page);
+}
+
+.app-shell.dark-mode {
+  --dashboard-page: var(--omkar-navy-dark);
+  --dashboard-surface: var(--omkar-navy);
+  --dashboard-border: var(--omkar-navy-light);
+  --dashboard-text: var(--omkar-text-on-dark);
+  --dashboard-muted: var(--omkar-text-muted);
+}
+
+/* =========================================================
+   MAIN
+========================================================= */
+
+.main {
+  min-width: 0;
+  margin-left: 0;
+  width: 100%;
+}
+  .content {
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  box-sizing: border-box;
+
+  margin: 0 auto;
+
+ padding: 28px 24px 40px;
+}
+
+/* =========================================================
+   HEADER
+========================================================= */
+
+
+.top-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+
+  padding: 20px 24px;
+  margin-bottom: 24px;
+
+  background: var(--omkar-bg-gradient);
+  border-radius: 12px;
+  color: #ffffff;
+  box-sizing: border-box;
+}
+
+.breadcrumb {
+  margin: 0 0 6px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 11px;
+}
+
+
+.breadcrumb span {
+  margin: 0 5px;
+}
+
+
+.top-header h1 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+
+.top-actions {
+  display: flex;
+  align-items: center;
+
+  gap: 10px;
+}
+
+.live-indicator{
+  display: flex;
+  align-items: center;
+
+  gap: 7px;
+
+  padding: 8px 11px;
+
+  border:
+    1px solid
+    var(--omkar-orange-soft);
+
+  border-radius: 9px;
+
+  color: #0369a1;
+
+  background: var(--omkar-bg-soft);
+
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.live-indicator span {
+  width: 6px;
+  height: 6px;
+
+  border-radius: 50%;
+
+  background: #22c55e;
+
+  box-shadow:
+    0 0 0 3px
+    rgba(34, 197, 94, 0.12);
+}
+
+.refresh-btn{
+  display: flex;
+  align-items: center;
+
+  gap: 7px;
+
+  padding: 9px 13px;
+
+  border:
+    1px solid
+    #dbe5ef;
+
+  border-radius: 9px;
+
+  color: #334155;
+
+  background: white;
+
+  font-size: 10px;
+  font-weight: 700;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.refresh-btn:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.refresh-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.refresh-btn span{
+  font-size: 14px;
+}
+
+.refresh-btn .rotate {
+  animation:
+    spin 0.9s linear infinite;
+}
+
+/* =========================================================
+   HERO
+========================================================= */
+
+.hero {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 30px;
+
+  min-height: 160px;
+padding: 24px 32px;
+
+  overflow: hidden;
+
+  border-radius: 22px;
+
+  color: white;
+
+  background:
+    radial-gradient(circle at 92% 12%, var(--omkar-orange-a22), transparent 38%),
+    var(--omkar-bg-gradient);
+
+  box-shadow:
+    0 20px 50px
+    var(--omkar-navy-a16);
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+
+  max-width: 650px;
+}
+
+.hero-label{
+  display: flex;
+  align-items: center;
+
+  gap: 7px;
+
+  margin-bottom: 13px;
+
+  color: var(--omkar-orange-light);
+
+  font-size: 9px;
+  font-weight: 800;
+
+  letter-spacing: 0.12em;
+}
+
+.hero-label span {
+  width: 6px;
+  height: 6px;
+
+  border-radius: 50%;
+
+  background: var(--omkar-orange);
+}
+
+.hero h2{
+  margin: 0;
+
+  font-size: 30px;
+  font-weight: 800;
+
+  letter-spacing: -0.04em;
+}
+
+.hero h2 span{
+  font-size: 25px;
+}
+
+.hero p{
+  max-width: 590px;
+
+  margin: 10px 0 16px;
+
+  color: var(--omkar-text-muted);
+
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.theme-toggle {
+  position: absolute;
+  top: 18px;
+  right: 24px;
+  z-index: 3;
+
+  padding: 8px 15px;
+
+  border: 1px solid var(--omkar-orange-a45);
+  border-radius: 999px;
+
+  color: var(--omkar-text-on-dark);
+  background: var(--omkar-navy-a25);
+
+  font-size: 10px;
+  font-weight: 750;
+
+  cursor: pointer;
+
+  backdrop-filter: blur(8px);
+}
+
+.theme-toggle:hover {
+  background: var(--omkar-accent-gradient);
+  box-shadow: 0 6px 18px var(--omkar-orange-a28);
+}
+
+.hero-connected{
+  display: flex;
+  align-items: center;
+
+  gap: 7px;
+
+  color: #94a3b8;
+
+  font-size: 9px;
+}
+
+.connection-dot {
+  width: 7px;
+  height: 7px;
+
+  border-radius: 50%;
+
+  background: #22c55e;
+}
+
+.hero-metrics {
+  position: relative;
+  z-index: 2;
+
+  display: flex;
+  align-items: center;
+
+  padding: 20px 23px;
+
+  border:
+    1px solid
+    rgba(255,255,255,0.1);
+
+  border-radius: 16px;
+
+  background:
+    rgba(255,255,255,0.055);
+
+  backdrop-filter: blur(10px);
+}
+
+.hero-metric {
+  min-width: 95px;
+
+  text-align: center;
+}
+
+.hero-metric span{
+  display: block;
+
+  margin-bottom: 5px;
+
+  color: #94a3b8;
+
+  font-size: 8px;
+  font-weight: 700;
+
+  text-transform: uppercase;
+}
+
+.hero-metric strong{
+  color: white;
+
+  font-size: 20px;
+}
+
+.hero-divider {
+  width: 1px;
+  height: 34px;
+
+  margin: 0 8px;
+
+  background:
+    rgba(255,255,255,0.1);
+}
+
+.hero-orb {
+  position: absolute;
+
+  border-radius: 50%;
+
+  pointer-events: none;
+
+  filter: blur(2px);
+}
+
+.orb-one {
+  width: 220px;
+  height: 220px;
+
+  right: -60px;
+  top: -100px;
+
+  background:
+    var(--omkar-orange-a15);
+}
+
+.orb-two {
+  width: 180px;
+  height: 180px;
+
+  right: 230px;
+  bottom: -130px;
+
+  background:
+    var(--omkar-navy-a16);
+}
+
+.insight-strip {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(0, 1fr)
+    minmax(0, 1.4fr);
+
+  gap: 13px;
+
+  margin-top: 18px;
+}
+
+.insight-card {
+  position: relative;
+
+  min-width: 0;
+  min-height: 132px;
+
+  padding: 18px;
+
+  overflow: hidden;
+
+  border: 1px solid var(--dashboard-border);
+  border-radius: 16px;
+
+  color: var(--dashboard-text);
+  background: var(--dashboard-surface);
+
+  box-shadow: 0 6px 20px var(--omkar-navy-a04);
+}
+
+.insight-label {
+  display: block;
+
+  margin-bottom: 10px;
+
+  color: var(--omkar-navy-light);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.insight-card > strong {
+  display: block;
+
+  color: var(--omkar-navy);
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.insight-card > p {
+  margin: 6px 0 0;
+
+  color: var(--dashboard-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.insight-card > strong.insight-na {
+  color: var(--omkar-navy-light);
+}
+
+.navy-insight::after,
+.orange-insight::after {
+  content: '';
+  position: absolute;
+  right: -40px;
+  bottom: -60px;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.navy-insight::after {
+  background: var(--omkar-navy-a08);
+}
+
+.orange-insight::after {
+  background: var(--omkar-orange-a15);
+}
+
+.orange-insight .insight-label {
+  color: var(--omkar-orange-dark);
+}
+
+.orange-insight > strong {
+  color: var(--omkar-orange-dark);
+}
+
+.insight-session-list,
+.insight-notice-list {
+  position: relative;
+  z-index: 1;
+
+  margin: 0;
+  padding: 0;
+
+  list-style: none;
+}
+
+.insight-session-list li,
+.insight-notice-list li {
+  display: flex;
+  flex-direction: column;
+
+  gap: 2px;
+
+  padding: 7px 0;
+
+  border-bottom: 1px solid var(--dashboard-border);
+}
+
+.insight-session-list li:last-child,
+.insight-notice-list li:last-child {
+  border-bottom: 0;
+}
+
+.insight-session-list strong,
+.insight-notice-list strong {
+  color: var(--dashboard-text);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.insight-session-list span,
+.insight-notice-list span {
+  color: var(--dashboard-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.insight-empty {
+  margin: 22px 0 0;
+
+  color: var(--dashboard-muted);
+  font-size: 11px;
+}
+
+/* =========================================================
+   ERROR
+========================================================= */
+
+.error-alert{
+  display: grid;
+
+  grid-template-columns:
+    auto
+    minmax(0, 1fr)
+    auto;
+
+  align-items: center;
+
+  gap: 12px;
+
+  margin: 16px 0;
+
+  padding: 13px 15px;
+
+  border:
+    1px solid
+    #fecaca;
+
+  border-radius: 12px;
+
+  color: #991b1b;
+
+  background: #fef2f2;
+
+  font-size: 10px;
+}
+
+.error-alert strong{
+  font-size: 10px;
+}
+
+.error-alert span {
+  color: #b91c1c;
+}
+
+.error-alert button{
+  padding: 7px 10px;
+
+  border: 0;
+
+  border-radius: 7px;
+
+  color: white;
+
+  background: #dc2626;
+
+  font-size: 9px;
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+/* Retry button inside the "dashboard could not load" hero state
+   (shown when the context request fails, instead of an endless
+   loading screen). */
+.hero-content button {
+  margin-top: 18px;
+
+  padding: 9px 16px;
+
+  border: 0;
+
+  border-radius: 999px;
+
+  color: var(--omkar-text-on-dark);
+
+  background: var(--omkar-accent-gradient);
+
+  font-size: 11px;
+  font-weight: 800;
+
+  cursor: pointer;
+}
+
+.hero-content button:hover {
+  background: var(--omkar-orange-light);
+}
+
+/* =========================================================
+   STATS
+========================================================= */
+
+.stats-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(4, minmax(0, 1fr));
+
+  gap: 13px;
+
+  margin-top: 18px;
+}
+
+.stat-card {
+  position: relative;
+
+  min-width: 0;
+  min-height: 174px;
+
+  padding: 17px;
+
+  overflow: hidden;
+
+  border:
+    1px solid
+    var(--dashboard-border);
+
+  border-radius: 16px;
+
+  background: var(--dashboard-surface);
+
+  box-shadow:
+    0 6px 20px
+    var(--omkar-navy-a04);
+}
+
+.clickable-card {
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.clickable-card:hover,
+.clickable-card:focus-visible {
+  transform: translateY(-3px);
+  border-color: var(--omkar-orange-a35);
+  box-shadow: 0 14px 30px var(--omkar-navy-a12);
+}
+
+.stat-card-top {
+  position: relative;
+  z-index: 2;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stat-icon{
+  width: 35px;
+  height: 35px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 10px;
+
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.stat-icon.blue,
+.stat-icon.navy {
+  color: var(--omkar-text-on-dark);
+  background: var(--omkar-bg-gradient);
+}
+
+.stat-icon.green {
+  color: var(--omkar-navy);
+  background: var(--omkar-navy-soft);
+}
+
+.stat-icon.orange {
+  color: var(--omkar-text-on-dark);
+  background: var(--omkar-accent-gradient);
+  box-shadow: 0 6px 16px var(--omkar-orange-a28);
+}
+
+.stat-tag{
+  padding: 4px 8px;
+
+  border-radius: 999px;
+
+  color: var(--omkar-navy);
+  background: var(--omkar-navy-soft);
+
+  font-size: 10px;
+  font-weight: 800;
+
+  letter-spacing: 0.06em;
+}
+
+.green-tag {
+  color: var(--omkar-navy);
+  background: var(--omkar-navy-soft);
+}
+
+.orange-tag {
+  color: var(--omkar-text-on-dark);
+  background: var(--omkar-accent-gradient);
+}
+
+.navy-tag {
+  color: var(--omkar-navy);
+  background: var(--omkar-navy-soft);
+}
+
+.stat-body {
+  position: relative;
+  z-index: 2;
+
+  margin-top: 25px;
+}
+
+.stat-body span{
+  display: block;
+
+  color: #475569;
+
+  font-size: 11px;
+
+  line-height: 1.4;
+}
+
+.stat-body strong{
+  display: block;
+
+  margin-top: 5px;
+
+  color: var(--omkar-navy);
+
+  font-size: 24px;
+  font-weight: 800;
+
+  letter-spacing: -0.03em;
+
+  line-height: 1.15;
+}
+
+.stat-footer{
+  position: relative;
+  z-index: 2;
+
+  display: flex;
+  align-items: center;
+
+  gap: 6px;
+
+  margin-top: 14px;
+
+  color: #64748b;
+
+  font-size: 10.5px;
+
+  line-height: 1.5;
+}
+
+.green-dot,
+.orange-dot {
+  width: 6px;
+  height: 6px;
+
+  border-radius: 50%;
+}
+
+.green-dot {
+  background: #22c55e;
+}
+
+.orange-dot {
+  background: #f59e0b;
+}
+
+.trend-up {
+  color: #16a34a;
+
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.card-glow {
+  position: absolute;
+
+  width: 110px;
+  height: 110px;
+
+  right: -50px;
+  bottom: -55px;
+
+  border-radius: 50%;
+
+  filter: blur(2px);
+}
+
+.blue-glow {
+  background:
+    var(--omkar-orange-a08);
+}
+
+.green-glow {
+  background:
+    rgba(34, 197, 94, 0.07);
+}
+
+.orange-glow {
+  background:
+    rgba(245, 158, 11, 0.07);
+}
+
+.navy-glow {
+  background:
+    var(--omkar-orange-a08);
+}
+
+/* =========================================================
+   SECTION HEADINGS
+========================================================= */
+
+.section-heading {
+  margin: 28px 0 13px;
+}
+
+.section-kicker{
+  color: #64748b;
+
+  font-size: 8px;
+  font-weight: 800;
+
+  letter-spacing: 0.12em;
+}
+
+.section-heading h3{
+  margin: 4px 0 4px;
+
+  color: var(--omkar-navy);
+
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.section-heading p{
+  margin: 0;
+
+  color: #94a3b8;
+
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+/* =========================================================
+   PANELS
+========================================================= */
+
+.panel {
+  min-width: 0;
+
+  padding: 17px;
+
+  border:
+    1px solid
+    #e2e8f0;
+
+  border-radius: 16px;
+
+  background: white;
+
+  box-shadow:
+    0 5px 18px
+    var(--omkar-navy-a04);
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 15px;
+
+  margin-bottom: 15px;
+}
+
+.panel-title {
+  display: flex;
+  align-items: center;
+
+  gap: 10px;
+
+  min-width: 0;
+}
+
+.panel-icon {
+  width: 34px;
+  height: 34px;
+
+  flex: 0 0 34px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 10px;
+
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.panel-icon.blue {
+  color: #0369a1;
+  background: var(--omkar-navy-soft);
+}
+
+.panel-icon.green {
+  color: #15803d;
+  background: #dcfce7;
+}
+
+.panel-icon.navy {
+  color: var(--omkar-navy);
+  background: var(--omkar-navy-soft);
+}
+
+.panel-icon.orange {
+  color: #c2410c;
+  background: #ffedd5;
+}
+
+.panel-icon.navy-soft {
+  color: var(--omkar-navy);
+  background: var(--omkar-bg-soft);
+}
+
+.panel-icon.teal {
+  color: #0f766e;
+  background: #ccfbf1;
+}
+
+.panel-title h3{
+  margin: 0;
+
+  color: #1e293b;
+
+  font-size: 14px;
+  font-weight: 800;
+
+  line-height: 1.3;
+}
+
+.panel-title p{
+  margin: 3px 0 0;
+
+  color: #64748b;
+
+  font-size: 11px;
+
+  line-height: 1.4;
+}
+
+.view-link{
+  color: var(--omkar-navy);
+
+  font-size: 8px;
+  font-weight: 700;
+
+  text-decoration: none;
+
+  white-space: nowrap;
+}
+
+.view-link:hover {
+  text-decoration: underline;
+}
+
+.count-badge,
+.live-badge{
+  padding: 5px 8px;
+
+  border-radius: 7px;
+
+  color: #0369a1;
+
+  background: var(--omkar-navy-soft);
+
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.live-badge {
+  color: #15803d;
+  background: #dcfce7;
+}
+
+/* =========================================================
+   ACADEMIC SNAPSHOT
+========================================================= */
+
+.academic-grid {
+  display: grid;
+
+  grid-template-columns:
+    1.1fr
+    0.9fr;
+
+  gap: 13px;
+}
+
+.academic-summary-cards {
+  display: grid;
+
+  grid-template-columns:
+    repeat(4, minmax(0, 1fr));
+
+  gap: 9px;
+}
+
+.academic-mini {
+  min-width: 0;
+
+  padding: 12px;
+
+  border-radius: 11px;
+}
+
+.academic-mini span{
+  display: block;
+
+  color: #64748b;
+
+  font-size: 8px;
+}
+
+.academic-mini strong {
+  display: block;
+
+  margin-top: 6px;
+
+  color: var(--omkar-navy);
+
+  font-size: 19px;
+}
+
+.academic-mini small{
+  display: block;
+
+  margin-top: 3px;
+
+  color: #94a3b8;
+
+  font-size: 7px;
+}
+
+.blue-mini {
+  background: var(--omkar-bg-soft);
+}
+
+.green-mini {
+  background: #f0fdf4;
+}
+
+.navy-mini {
+  background: var(--omkar-navy-soft);
+}
+
+.orange-mini {
+  background: #fff7ed;
+}
+
+/* =========================================================
+   PROGRAMS
+========================================================= */
+
+.program-list {
+  display: flex;
+  flex-direction: column;
+
+  gap: 11px;
+}
+
+.program-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 14px;
+}
+
+.program-row-main {
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+
+  min-width: 0;
+}
+
+.program-avatar{
+  width: 29px;
+  height: 29px;
+
+  flex: 0 0 29px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 9px;
+
+  color: var(--omkar-navy);
+
+  background: var(--omkar-navy-soft);
+
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.program-row-main strong{
+  display: block;
+
+  max-width: 210px;
+
+  overflow: hidden;
+
+  color: #334155;
+
+  font-size: 9px;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.program-row-main span{
+  display: block;
+
+  margin-top: 2px;
+
+  color: #94a3b8;
+
+  font-size: 7px;
+}
+
+.program-progress-wrap {
+  display: flex;
+  align-items: center;
+
+  gap: 7px;
+
+  width: 120px;
+}
+
+.program-progress {
+  flex: 1;
+
+  height: 5px;
+
+  overflow: hidden;
+
+  border-radius: 99px;
+
+  background: #f1f5f9;
+}
+
+.program-progress span {
+  display: block;
+
+  height: 100%;
+
+  border-radius: inherit;
+
+  background:
+    linear-gradient(
+      90deg,
+      var(--omkar-navy),
+      var(--omkar-orange)
+    );
+}
+
+.program-progress-wrap b{
+  width: 27px;
+
+  color: #64748b;
+
+  font-size: 7px;
+  text-align: right;
+}
+
+/* =========================================================
+   ANALYTICS
+========================================================= */
+
+.analytics-grid {
+  display: grid;
+
+  grid-template-columns:
+    1.25fr
+    0.75fr;
+
+  gap: 13px;
+
+  margin-top: 13px;
+}
+
+.panel-total {
+  text-align: right;
+}
+
+.panel-total span{
+  display: block;
+
+  color: #64748b;
+
+  font-size: 10px;
+  font-weight: 800;
+
+  letter-spacing: 0.05em;
+}
+
+.panel-total strong{
+  display: block;
+
+  margin-top: 3px;
+
+  color: var(--omkar-navy);
+
+  font-size: 15px;
+}
+
+.chart-panel {
+  position: relative;
+
+  min-width: 0;
+
+  container-type: inline-size;
+  container-name: adminChart;
+}
+
+.chart-panel:hover,
+.chart-panel:focus-within {
+  z-index: 5;
+}
+
+.chart {
+  position: relative;
+
+  display: flex;
+  align-items: flex-end;
+
+  height: 230px;
+
+  padding:
+    15px
+    12px
+    4px
+    52px;
+
+  overflow: visible;
+}
+
+.chart-bars {
+  display: flex;
+  align-items: flex-end;
+
+  flex: 1;
+  min-width: 0;
+
+  height: 100%;
+}
+
+.chart-y{
+  position: absolute;
+
+  left: 0;
+  top: 12px;
+  bottom: 24px;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+
+  color: #64748b;
+
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.chart-grid {
+  position: absolute;
+
+  left: 52px;
+  right: 5px;
+  top: 15px;
+  bottom: 24px;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+
+  pointer-events: none;
+}
+
+.chart-grid span {
+  width: 100%;
+  height: 1px;
+
+  background: #f1f5f9;
+}
+
+.chart-item {
+  position: relative;
+  z-index: 2;
+
+  flex: 1;
+  min-width: 0;
+
+  height: 100%;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+
+  gap: 6px;
+}
+
+.bar-area {
+  width: min(42px, 100%);
+  height: 170px;
+
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.bar {
+  position: relative;
+
+  width: 27px;
+  max-width: 100%;
+
+  min-height: 4px;
+
+  border-radius:
+    7px
+    7px
+    3px
+    3px;
+
+  background:
+    linear-gradient(
+      180deg,
+      #38bdf8,
+      var(--omkar-navy)
+    );
+
+  transition:
+    height 0.4s ease;
+}
+
+.bar-highlight {
+  position: absolute;
+
+  top: 0;
+  left: 4px;
+  right: 4px;
+
+  height: 2px;
+
+  border-radius: 99px;
+
+  background:
+    rgba(255,255,255,0.55);
+}
+
+.chart-item > span{
+  max-width: 100%;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  color: #64748b;
+
+  font-size: 10px;
+  font-weight: 600;
+
+  white-space: nowrap;
+}
+
+.chart-tooltip{
+  position: absolute;
+
+  top: 0;
+  left: 50%;
+
+  transform: translateX(-50%);
+
+  z-index: 6;
+
+  max-width: 200px;
+
+  padding: 7px 10px;
+
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 7px;
+
+  color: #f8fafc;
+
+  background: #0f172a;
+
+  box-shadow:
+    0 6px 16px
+    rgba(15, 23, 42, 0.35);
+
+  font-size: 11px;
+  font-weight: 600;
+
+  line-height: 1.45;
+
+  text-align: center;
+
+  pointer-events: none;
+
+  opacity: 0;
+
+  transition:
+    opacity 0.2s ease;
+}
+
+/* Keep edge tooltips inside the card instead of
+   overflowing into neighbouring panels. */
+
+.chart-bars .chart-item:first-child .chart-tooltip {
+  left: 0;
+  transform: none;
+}
+
+.chart-bars .chart-item:last-child .chart-tooltip {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+@container adminChart (max-width: 520px) {
+  .chart-tooltip {
+    max-width: 150px;
+  }
+}
+
+@container adminChart (max-width: 380px) {
+  .chart-tooltip {
+    max-width: 120px;
+  }
+
+  .chart-item > span {
+    font-size: 9px;
+  }
+}
+
+.chart-item:hover .chart-tooltip,
+.chart-item:focus-within .chart-tooltip {
+  opacity: 1;
+}
+
+.chart-empty{
+  width: 100%;
+
+  align-self: center;
+
+  color: #64748b;
+
+  font-size: 12px;
+
+  text-align: center;
+}
+
+/* ---- Attendance chart: Present / Absent series ---- */
+
+.panel-total .attendance-totals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+
+  gap: 2px 6px;
+
+  margin-top: 3px;
+
+  color: var(--omkar-navy);
+
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.panel-total .attendance-totals span {
+  display: inline;
+
+  color: inherit;
+
+  font-size: inherit;
+  font-weight: inherit;
+
+  letter-spacing: normal;
+
+  white-space: nowrap;
+}
+
+.panel-total .attendance-totals i {
+  color: #94a3b8;
+
+  font-style: normal;
+}
+
+.chart-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 14px;
+
+  margin: 0 0 2px 48px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 6px;
+
+  color: #475569;
+
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+
+  border-radius: 3px;
+}
+
+.legend-dot.present-dot {
+  background: linear-gradient(180deg, #38bdf8, var(--omkar-navy));
+}
+
+.legend-dot.absent-dot {
+  background: linear-gradient(180deg, var(--omkar-orange-light), var(--omkar-orange));
+}
+
+.bar-area.dual-bar {
+  gap: 5px;
+}
+
+.dual-bar .bar {
+  width: 14px;
+  max-width: calc(50% - 4px);
+  min-height: 0;
+}
+
+.bar-present {
+  background:
+    linear-gradient(
+      180deg,
+      #38bdf8,
+      var(--omkar-navy)
+    );
+}
+
+.bar-absent {
+  background:
+    linear-gradient(
+      180deg,
+      var(--omkar-orange-light),
+      var(--omkar-orange)
+    );
+}
+
+
+/* =========================================================
+   ADMIN DASHBOARD — DUAL METRICS, LAYOUT, QUICK ACTIONS
+========================================================= */
+
+.stat-body.dual-metric {
+  display: flex;
+
+  gap: 12px;
+}
+
+.stat-body.dual-metric > div {
+  flex: 1;
+
+  min-width: 0;
+}
+
+.stat-body.dual-metric strong {
+  font-size: 25px;
+}
+
+.stat-body strong.na-value {
+  padding-top: 4px;
+
+  color: #94a3b8;
+
+  font-size: 13px;
+  font-weight: 700;
+
+  letter-spacing: 0;
+}
+
+.bar-orange {
+  background:
+    linear-gradient(
+      180deg,
+      var(--omkar-orange-light),
+      var(--omkar-orange)
+    );
+}
+
+.dashboard-layout {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr)
+    300px;
+
+  gap: 14px;
+
+  margin-top: 14px;
+
+  align-items: start;
+}
+
+.dashboard-main {
+  display: grid;
+
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+
+  gap: 14px;
+
+  min-width: 0;
+}
+
+.quick-actions-panel {
+  position: relative;
+
+  padding: 17px;
+
+  border: 1px solid #e2e8f0;
+
+  border-radius: 16px;
+
+  background: #ffffff;
+
+  box-shadow:
+    0 7px 22px
+    var(--omkar-navy-a04);
+}
+
+.quick-actions-panel h3 {
+  margin: 0;
+
+  color: #1e293b;
+
+  font-size: 15px;
+}
+
+.quick-actions-panel > p {
+  margin: 4px 0 13px;
+
+  color: #94a3b8;
+
+  font-size: 12px;
+
+  line-height: 1.5;
+}
+
+.quick-action-card {
+  display: flex;
+
+  align-items: center;
+
+  gap: 11px;
+
+  padding: 11px 12px;
+
+  border: 1px solid #edf2f7;
+
+  border-radius: 12px;
+
+  background: #ffffff;
+
+  text-decoration: none;
+
+  margin-bottom: 9px;
+
+  transition:
+    transform 0.15s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.quick-action-card:last-child {
+  margin-bottom: 0;
+}
+
+.quick-action-card:hover {
+  transform: translateY(-1px);
+
+  border-color: var(--omkar-border);
+
+  box-shadow:
+    0 6px 16px
+    var(--omkar-navy-a08);
+}
+
+.quick-action-icon {
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  flex: 0 0 auto;
+
+  width: 34px;
+  height: 34px;
+
+  border-radius: 10px;
+
+  color: #ffffff;
+
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.quick-action-icon.application {
+  background: var(--omkar-bg-gradient);
+}
+
+.quick-action-icon.teacher {
+  background: var(--omkar-accent-gradient);
+}
+
+.quick-action-icon.fees {
+  background: var(--omkar-accent-gradient);
+}
+
+.quick-action-card strong {
+  display: block;
+
+  color: #1e293b;
+
+  font-size: 13px;
+}
+
+.quick-action-card span {
+  display: block;
+
+  margin-top: 2px;
+
+  color: #94a3b8;
+
+  font-size: 12px;
+
+  line-height: 1.4;
+}
+
+.quick-action-card b {
+  margin-left: auto;
+
+  color: var(--omkar-navy);
+
+  font-size: 13px;
+}
+
+/* =========================================================
+   ADMIN DASHBOARD — CLICKABLE CARDS, FILTERS, TRI-METRICS
+========================================================= */
+
+.stat-body.tri-metric {
+  display: flex;
+
+  gap: 10px;
+}
+
+.stat-body.tri-metric > div {
+  flex: 1;
+
+  min-width: 0;
+}
+
+.stat-body.tri-metric strong {
+  font-size: 21px;
+}
+
+.clickable-card {
+  cursor: pointer;
+
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.clickable-card:hover {
+  transform: translateY(-2px);
+
+  border-color: var(--omkar-border);
+
+  box-shadow:
+    0 10px 26px
+    var(--omkar-navy-a10);
+}
+
+.clickable-card:focus-visible {
+  outline: 2px solid var(--omkar-navy);
+
+  outline-offset: 2px;
+
+  box-shadow:
+    0 10px 26px
+    var(--omkar-navy-a12);
+}
+
+.is-updating {
+  opacity: 0.55;
+
+  pointer-events: none;
+
+  transition: opacity 0.2s ease;
+}
+
+/* Admin date-range filter toolbar */
+
+.admin-filter-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+
+  gap: 8px 16px;
+
+  margin-top: 12px;
+
+  padding: 10px 14px;
+
+  border: 1px solid #e2e8f0;
+
+  border-radius: 14px;
+
+  background: rgba(255, 255, 255, 0.9);
+
+  box-shadow: 0 4px 14px var(--omkar-navy-a04);
+}
+
+.admin-filter-panel .toolbar-header {
+  flex: 0 0 auto;
+
+  align-items: baseline;
+}
+
+.admin-filter-panel .toolbar-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+
+  gap: 8px;
+
+  flex: 1 1 300px;
+
+  margin-top: 0;
+}
+
+.admin-filter-panel .filter-field {
+  flex: 0 1 148px;
+}
+
+.admin-filter-panel .toolbar-actions {
+  flex: 0 0 auto;
+
+  margin-top: 0;
+}
+
+.admin-filter-panel .filter-error {
+  flex: 1 0 100%;
+
+  margin: 0;
+}
+
+.toolbar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 12px;
+}
+
+.toolbar-header h3 {
+  margin: 0;
+
+  color: #1e293b;
+
+  font-size: 13px;
+  font-weight: 800;
+
+  line-height: 1.2;
+}
+
+.eyebrow {
+  display: inline-block;
+  margin-bottom: 2px;
+
+  color: var(--omkar-orange);
+
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.filter-badge {
+  padding: 3px 8px;
+
+  border-radius: 999px;
+
+  color: var(--omkar-navy);
+  background: var(--omkar-orange-soft);
+
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.toolbar-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 148px));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+
+  min-width: 0;
+}
+
+.filter-field span {
+  color: #475569;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.filter-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+
+  border: 1px solid #dfe7f1;
+  border-radius: 8px;
+
+  color: #1f2937;
+  background: #f8fafc;
+
+  font: inherit;
+  font-size: 12px;
+}
+
+.filter-field input:disabled {
+  opacity: 0.65;
+}
+
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.primary-btn,
+.secondary-btn {
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 999px;
+
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary-btn {
+  color: var(--omkar-text-on-dark);
+  background: var(--omkar-accent-gradient);
+  box-shadow: 0 7px 18px var(--omkar-orange-a28);
+}
+
+.primary-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px var(--omkar-orange-a35);
+}
+
+.secondary-btn {
+  color: var(--dashboard-text);
+  border: 1px solid var(--dashboard-border);
+  background: var(--dashboard-surface);
+}
+
+.primary-btn:disabled,
+.secondary-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.filter-status {
+  color: #64748b;
+
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.filter-error {
+  margin: 8px 0 0;
+
+  color: #b91c1c;
+
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* =========================================================
+   PAYMENT
+========================================================= */
+
+.payment-items {
+  display: flex;
+  flex-direction: column;
+
+  gap: 9px;
+}
+
+.payment-item {
+  display: grid;
+
+  grid-template-columns:
+    31px
+    minmax(0, 1fr)
+    auto;
+
+  align-items: center;
+
+  gap: 9px;
+
+  padding: 9px;
+
+  border:
+    1px solid
+    #edf2f7;
+
+  border-radius: 10px;
+}
+
+.payment-icon{
+  width: 29px;
+  height: 29px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 8px;
+
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.payment-icon.success {
+  color: #15803d;
+  background: #dcfce7;
+}
+
+.payment-icon.warning {
+  color: #c2410c;
+  background: #ffedd5;
+}
+
+.payment-info strong{
+  display: block;
+
+  color: #334155;
+
+  font-size: 9px;
+}
+
+.payment-info span{
+  display: block;
+
+  margin-top: 2px;
+
+  color: #94a3b8;
+
+  font-size: 7px;
+}
+
+.payment-count{
+  color: var(--omkar-navy);
+
+  font-size: 12px;
+}
+
+.collection-box {
+  margin-top: 13px;
+
+  padding: 12px;
+
+  border-radius: 11px;
+
+  background: #f8fafc;
+}
+
+.collection-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 10px;
+}
+
+.collection-heading strong{
+  display: block;
+
+  color: #334155;
+
+  font-size: 9px;
+}
+
+.collection-heading span{
+  display: block;
+
+  margin-top: 2px;
+
+  color: #94a3b8;
+
+  font-size: 7px;
+}
+
+.collection-value{
+  color: var(--omkar-navy) !important;
+
+  font-size: 14px !important;
+}
+
+.progress {
+  height: 6px;
+
+  margin-top: 9px;
+
+  overflow: hidden;
+
+  border-radius: 99px;
+
+  background: #e2e8f0;
+}
+
+.progress-value {
+  height: 100%;
+
+  border-radius: inherit;
+
+  background:
+    linear-gradient(
+      90deg,
+      #22c55e,
+      #16a34a
+    );
+}
+
+.payment-summary{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  margin-top: 14px;
+
+  color: #94a3b8;
+
+  font-size: 8px;
+}
+
+.payment-summary strong{
+  color: #334155;
+
+  font-size: 10px;
+}
+
+/* =========================================================
+   ACTIVITY
+========================================================= */
+
+.activity-grid {
+  display: grid;
+
+  grid-template-columns:
+    1.25fr
+    0.75fr;
+
+  gap: 13px;
+
+  margin-top: 13px;
+}
+
+.payment-table {
+  display: flex;
+  flex-direction: column;
+}
+
+.payment-row {
+  display: grid;
+
+  grid-template-columns:
+    33px
+    minmax(0, 1fr)
+    90px
+    90px
+    auto;
+
+  align-items: center;
+
+  gap: 10px;
+
+  padding: 10px 0;
+
+  border-bottom:
+    1px solid
+    #f1f5f9;
+}
+
+.payment-row:last-child {
+  border-bottom: 0;
+}
+
+.avatar{
+  width: 30px;
+  height: 30px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 9px;
+
+  color: #0369a1;
+
+  background: var(--omkar-navy-soft);
+
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.payment-student {
+  min-width: 0;
+}
+
+.payment-student strong{
+  display: block;
+
+  overflow: hidden;
+
+  color: #334155;
+
+  font-size: 8px;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.payment-student span{
+  display: block;
+
+  margin-top: 2px;
+
+  color: #94a3b8;
+
+  font-size: 7px;
+}
+
+.payment-date{
+  color: #64748b;
+
+  font-size: 7px;
+}
+
+.payment-amount{
+  color: var(--omkar-navy);
+
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.paid-pill{
+  padding: 4px 6px;
+
+  border-radius: 6px;
+
+  color: #15803d;
+
+  background: #dcfce7;
+
+  font-size: 7px;
+  font-weight: 800;
+}
+
+.empty{
+  padding: 25px 10px;
+
+  color: #94a3b8;
+
+  font-size: 9px;
+
+  text-align: center;
+}
+
+/* =========================================================
+   NOTIFICATIONS
+========================================================= */
+
+.notification-items {
+  display: flex;
+  flex-direction: column;
+
+  gap: 9px;
+}
+
+.notification-item {
+  display: grid;
+
+  grid-template-columns:
+    34px
+    minmax(0, 1fr)
+    auto;
+
+  align-items: center;
+
+  gap: 10px;
+
+  padding: 10px;
+
+  border:
+    1px solid
+    #edf2f7;
+
+  border-radius: 11px;
+}
+
+.notification-icon{
+  width: 30px;
+  height: 30px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 9px;
+
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.notification-icon.email {
+  color: #0369a1;
+  background: var(--omkar-navy-soft);
+}
+
+.notification-icon.whatsapp {
+  color: #15803d;
+  background: #dcfce7;
+}
+
+.notification-icon.failed {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.notification-item strong,
+.notification-item span {
+  display: block;
+}
+
+.notification-item strong{
+  color: #334155;
+
+  font-size: 9px;
+}
+
+.notification-item span{
+  margin-top: 2px;
+
+  color: #94a3b8;
+
+  font-size: 7px;
+}
+
+.notification-item b{
+  color: var(--omkar-navy);
+
+  font-size: 12px;
+}
+
+.notification-item b.danger {
+  color: #dc2626;
+}
+
+.whatsapp-alert {
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+
+  margin-top: 12px;
+
+  padding: 10px;
+
+  border:
+    1px solid
+    #fde68a;
+
+  border-radius: 11px;
+
+  background: #fffbeb;
+}
+
+.whatsapp-alert.ready {
+  border-color: #bbf7d0;
+
+  background: #f0fdf4;
+}
+
+.whatsapp-status-icon{
+  color: #d97706;
+
+  font-size: 10px;
+}
+
+.whatsapp-alert.ready .whatsapp-status-icon {
+  color: #16a34a;
+}
+
+.whatsapp-alert strong,
+.whatsapp-alert span {
+  display: block;
+}
+
+.whatsapp-alert strong{
+  color: #334155;
+
+  font-size: 8px;
+}
+
+.whatsapp-alert span{
+  margin-top: 2px;
+
+  color: #64748b;
+
+  font-size: 7px;
+}
+
+/* =========================================================
+   ACADEMIC DATA
+========================================================= */
+
+.academic-data-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+
+  gap: 13px;
+
+  margin-bottom: 13px;
+}
+
+.attendance-summary {
+  display: grid;
+
+  grid-template-columns:
+    1.35fr
+    repeat(3, 1fr);
+
+  gap: 9px;
+}
+
+.attendance-score,
+.attendance-stat {
+  min-height: 82px;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+
+  padding: 11px;
+
+  border-radius: 11px;
+}
+
+.attendance-score {
+  color: white;
+
+  background:
+    linear-gradient(
+      135deg,
+      #0f766e,
+      #14b8a6
+    );
+}
+
+.attendance-score strong{
+  font-size: 22px;
+}
+
+.attendance-score span,
+.attendance-stat span{
+  margin-top: 4px;
+
+  font-size: 7px;
+  font-weight: 700;
+}
+
+.attendance-stat strong{
+  font-size: 17px;
+}
+
+.attendance-stat span {
+  color: #64748b;
+}
+
+.present-stat {
+  background: #f0fdf4;
+}
+
+.present-stat strong {
+  color: #15803d;
+}
+
+.leave-stat {
+  background: #fffbeb;
+}
+
+.leave-stat strong {
+  color: #d97706;
+}
+
+.absent-stat {
+  background: #fef2f2;
+}
+
+.absent-stat strong {
+  color: #dc2626;
+}
+
+.attendance-progress {
+  height: 7px;
+
+  margin-top: 12px;
+
+  overflow: hidden;
+
+  border-radius: 99px;
+
+  background: #e2e8f0;
+}
+
+.attendance-progress div {
+  height: 100%;
+
+  border-radius: inherit;
+
+  background:
+    linear-gradient(
+      90deg,
+      #14b8a6,
+      #0f766e
+    );
+
+  transition:
+    width 0.5s ease;
+}
+
+/* =========================================================
+   COURSES
+========================================================= */
+
+.course-list {
+  display: flex;
+  flex-direction: column;
+
+  gap: 8px;
+}
+
+.course-row {
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+
+  padding: 9px;
+
+  border:
+    1px solid
+    #edf2f7;
+
+  border-radius: 10px;
+}
+
+.course-icon{
+  width: 31px;
+  height: 31px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 9px;
+
+  color: #0369a1;
+
+  background: var(--omkar-navy-soft);
+
+  font-size: 11px;
+}
+
+.course-info {
+  flex: 1;
+
+  min-width: 0;
+}
+
+.course-info strong,
+.course-info span {
+  display: block;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.course-info strong{
+  color: #334155;
+
+  font-size: 9px;
+}
+
+.course-info span{
+  margin-top: 2px;
+
+  color: #94a3b8;
+
+  font-size: 7px;
+}
+
+.course-status{
+  padding: 4px 6px;
+
+  border-radius: 6px;
+
+  color: #15803d;
+
+  background: #dcfce7;
+
+  font-size: 7px;
+  font-weight: 800;
+}
+
+/* =========================================================
+   TIMETABLE
+========================================================= */
+
+.timetable-panel {
+  margin-bottom: 13px;
+}
+
+.schedule-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.schedule-row {
+  display: grid;
+
+  grid-template-columns:
+    58px
+    minmax(170px, 1fr)
+    110px
+    minmax(160px, 0.7fr);
+
+  align-items: center;
+
+  gap: 13px;
+
+  padding: 12px 0;
+
+  border-bottom:
+    1px solid
+    #f1f5f9;
+}
+
+.schedule-row:last-child {
+  border-bottom: 0;
+}
+
+.schedule-date {
+  padding: 8px;
+
+  border-radius: 9px;
+
+  text-align: center;
+
+  background: var(--omkar-navy-soft);
+}
+
+.schedule-date strong{
+  display: block;
+
+  color: var(--omkar-navy);
+
+  font-size: 14px;
+}
+
+.schedule-date span{
+  display: block;
+
+  margin-top: 2px;
+
+  color: var(--omkar-orange);
+
+  font-size: 6px;
+  font-weight: 800;
+}
+
+.schedule-main {
+  min-width: 0;
+}
+
+.schedule-main strong,
+.schedule-main span {
+  display: block;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.schedule-main strong{
+  color: #334155;
+
+  font-size: 9px;
+}
+
+.schedule-main span{
+  margin-top: 3px;
+
+  color: #94a3b8;
+
+  font-size: 7px;
+}
+
+.schedule-time strong{
+  display: block;
+
+  color: var(--omkar-navy);
+
+  font-size: 9px;
+}
+
+.schedule-time span{
+  display: block;
+
+  margin-top: 2px;
+
+  color: #94a3b8;
+
+  font-size: 7px;
+}
+
+.schedule-extra{
+  display: flex;
+  flex-direction: column;
+
+  gap: 4px;
+
+  color: #64748b;
+
+  font-size: 7px;
+}
+
+/* =========================================================
+   ASSESSMENTS
+========================================================= */
+
+.assessments-panel {
+  margin-bottom: 13px;
+}
+
+.assessment-list {
+  display: flex;
+  flex-direction: column;
+
+  gap: 9px;
+}
+
+.assessment-card {
+  display: grid;
+
+  grid-template-columns:
+    36px
+    minmax(0, 1fr)
+    auto;
+
+  align-items: center;
+
+  gap: 10px;
+
+  padding: 11px;
+
+  border:
+    1px solid
+    #edf2f7;
+
+  border-radius: 11px;
+}
+
+.assessment-icon{
+  width: 31px;
+  height: 31px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 9px;
+
+  color: #c2410c;
+
+  background: #ffedd5;
+
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.assessment-main {
+  min-width: 0;
+}
+
+.assessment-main strong,
+.assessment-main span,
+.assessment-main small {
+  display: block;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assessment-main strong{
+  color: #334155;
+
+  font-size: 9px;
+}
+
+.assessment-main span{
+  margin-top: 3px;
+
+  color: #64748b;
+
+  font-size: 7px;
+}
+
+.assessment-main small{
+  margin-top: 2px;
+
+  color: #94a3b8;
+
+  font-size: 7px;
+}
+
+.assessment-meta {
+  min-width: 150px;
+
+  text-align: right;
+}
+
+.assessment-meta strong,
+.assessment-meta span,
+.assessment-meta small {
+  display: block;
+}
+
+.assessment-meta strong{
+  color: #334155;
+
+  font-size: 9px;
+}
+
+.assessment-meta span{
+  margin-top: 3px;
+
+  color: var(--omkar-navy);
+
+  font-size: 7px;
+}
+
+.assessment-meta small{
+  margin-top: 3px;
+
+  color: #94a3b8;
+
+  font-size: 7px;
+}
+
+/* =========================================================
+   INSTRUCTORS
+========================================================= */
+
+.instructor-list,
+.group-list {
+  display: flex;
+  flex-direction: column;
+
+  gap: 8px;
+}
+
+.instructor-row,
+.group-row {
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+
+  padding: 9px;
+
+  border:
+    1px solid
+    #edf2f7;
+
+  border-radius: 10px;
+}
+
+.instructor-avatar{
+  width: 33px;
+  height: 33px;
+
+  flex: 0 0 33px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 10px;
+
+  color: var(--omkar-navy);
+
+  background: var(--omkar-bg-soft);
+
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.instructor-info,
+.group-info {
+  flex: 1;
+
+  min-width: 0;
+}
+
+.instructor-info strong,
+.instructor-info span,
+.instructor-info small,
+.group-info strong,
+.group-info span,
+.group-info small {
+  display: block;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.instructor-info strong,
+.group-info strong{
+  color: #334155;
+
+  font-size: 9px;
+}
+
+.instructor-info span,
+.group-info span{
+  margin-top: 2px;
+
+  color: #64748b;
+
+  font-size: 7px;
+}
+
+.instructor-info small,
+.group-info small{
+  margin-top: 2px;
+
+  color: #94a3b8;
+
+  font-size: 7px;
+}
+
+.active-status{
+  padding: 4px 6px;
+
+  border-radius: 6px;
+
+  color: #15803d;
+
+  background: #dcfce7;
+
+  font-size: 7px;
+  font-weight: 800;
+}
+
+.group-icon{
+  width: 33px;
+  height: 33px;
+
+  flex: 0 0 33px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 10px;
+
+  color: #0f766e;
+
+  background: #ccfbf1;
+
+  font-size: 12px;
+}
+
+.group-counts {
+  display: flex;
+  flex-direction: column;
+
+  gap: 3px;
+
+  text-align: right;
+}
+
+.group-counts span{
+  color: #94a3b8;
+
+  font-size: 6px;
+}
+
+.group-counts b{
+  color: #334155;
+
+  font-size: 8px;
+}
+
+/* =========================================================
+   OVERVIEW
+========================================================= */
+
+.overview-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+
+  gap: 13px;
+
+  margin-top: 13px;
+}
+
+.student-overview {
+  display: grid;
+
+  grid-template-columns:
+    1.4fr
+    1fr
+    1fr;
+
+  gap: 10px;
+}
+
+.student-total,
+.student-stat {
+  min-height: 80px;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+
+  padding: 13px;
+
+  border-radius: 11px;
+}
+
+.student-total {
+  color: white;
+
+  background: var(--omkar-bg-gradient);
+}
+
+.student-total strong{
+  font-size: 23px;
+}
+
+.student-total span{
+  margin-top: 3px;
+
+  color: var(--omkar-orange-soft);
+
+  font-size: 8px;
+}
+
+.student-stat {
+  background: #f8fafc;
+}
+
+.student-stat strong {
+  font-size: 19px;
+}
+
+.student-stat span{
+  margin-top: 3px;
+
+  color: #64748b;
+
+  font-size: 8px;
+}
+
+.student-stat.active strong {
+  color: #16a34a;
+}
+
+.student-stat.disabled strong {
+  color: #64748b;
+}
+
+.service-list {
+  display: flex;
+  flex-direction: column;
+
+  gap: 9px;
+}
+
+.service {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 8px 9px;
+
+  border:
+    1px solid
+    #edf2f7;
+
+  border-radius: 9px;
+}
+
+.service-name{
+  display: flex;
+  align-items: center;
+
+  gap: 7px;
+
+  color: #475569;
+
+  font-size: 8px;
+  font-weight: 600;
+}
+
+.service-dot {
+  width: 6px;
+  height: 6px;
+
+  border-radius: 50%;
+
+  background: #22c55e;
+}
+
+.service-dot.neutral {
+  background: #f59e0b;
+}
+
+.service-badge{
+  padding: 4px 6px;
+
+  border-radius: 6px;
+
+  color: #15803d;
+
+  background: #dcfce7;
+
+  font-size: 6px;
+  font-weight: 800;
+}
+
+.service-badge.neutral {
+  color: #b45309;
+  background: #fef3c7;
+}
+
+/* =========================================================
+   QUICK ACTIONS
+========================================================= */
+
+.quick-section {
+  margin-top: 28px;
+}
+
+.quick-heading {
+  margin-bottom: 12px;
+}
+
+.quick-heading h3{
+  margin: 0;
+
+  color: var(--omkar-navy);
+
+  font-size: 16px;
+}
+
+.quick-heading p{
+  margin: 4px 0 0;
+
+  color: #94a3b8;
+
+  font-size: 8px;
+}
+
+.quick-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr));
+
+  gap: 11px;
+}
+
+.quick-card {
+  display: grid;
+
+  grid-template-columns:
+    38px
+    minmax(0, 1fr)
+    auto;
+
+  align-items: center;
+
+  gap: 10px;
+
+  padding: 13px;
+
+  border:
+    1px solid
+    #e2e8f0;
+
+  border-radius: 13px;
+
+  color: inherit;
+
+  background: white;
+
+  text-decoration: none;
+
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.quick-card:hover {
+  transform: translateY(-2px);
+
+  box-shadow:
+    0 8px 22px
+    var(--omkar-navy-a07);
+}
+
+.quick-icon {
+  width: 35px;
+  height: 35px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 10px;
+
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.blue-quick .quick-icon {
+  color: #0369a1;
+  background: var(--omkar-navy-soft);
+}
+
+.green-quick .quick-icon {
+  color: #15803d;
+  background: #dcfce7;
+}
+
+.orange-quick .quick-icon {
+  color: #c2410c;
+  background: #ffedd5;
+}
+
+.quick-card strong,
+.quick-card span {
+  display: block;
+}
+
+.quick-card strong{
+  color: #334155;
+
+  font-size: 9px;
+}
+
+.quick-card span{
+  margin-top: 3px;
+
+  color: #94a3b8;
+
+  font-size: 7px;
+}
+
+.quick-card > b {
+  color: #94a3b8;
+
+  font-size: 13px;
+}
+
+/* =========================================================
+   FOOTER
+========================================================= */
+
+.footer{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 15px;
+
+  margin-top: 30px;
+  padding-top: 17px;
+
+  border-top:
+    1px solid
+    #e2e8f0;
+
+  color: #94a3b8;
+
+  font-size: 7px;
+}
+
+/* =========================================================
+   ANIMATION
+========================================================= */
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 1200px) {
+
+    .content {
+  padding: 8px 12px 20px;
+}
+  .hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .hero-metrics {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .stats-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .academic-grid,
+  .analytics-grid,
+  .activity-grid {
+    grid-template-columns:
+      1fr;
+  }
+
+  .academic-data-grid {
+    grid-template-columns:
+      1fr;
+  }
+
+  .overview-grid {
+    grid-template-columns:
+      1fr;
+  }
+
+  .dashboard-layout {
+    grid-template-columns:
+      1fr;
+  }
+
+}
+
+@media (max-width: 900px) {
+
+  .app-shell {
+    padding-top: 0;
+  }
+
+  .content {
+    padding: 8px 22px 32px;
+  }
+
+  .shared-sidebar {
+    display: none;
+  }
+
+  .main {
+    margin-left: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    width: 100%;
+  }
+
+  .shared-mobile-topbar {
+    position: sticky;
+
+    top: 0;
+
+    z-index: 500;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding: 12px 16px;
+
+    border-bottom:
+      1px solid
+      #e2e8f0;
+
+    background:
+      rgba(255,255,255,0.94);
+
+    backdrop-filter: blur(12px);
+  }
+
+  .mobile-brand {
+    color: var(--omkar-navy);
+  }
+
+  .mobile-brand strong {
+    color: var(--omkar-navy);
+  }
+
+  .mobile-brand span {
+    color: #64748b;
+  }
+
+  .mobile-menu-button {
+    display: flex;
+  }
+
+  .mobile-backdrop {
+    display: block;
+  }
+
+  .stats-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .academic-summary-cards {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .quick-grid {
+    grid-template-columns:
+      1fr;
+  }
+
+  .dashboard-main {
+    grid-template-columns:
+      1fr;
+  }
+
+  .schedule-row {
+    grid-template-columns:
+      55px
+      minmax(0, 1fr)
+      100px;
+  }
+
+  .schedule-extra {
+    display: none;
+  }
+
+}
+
+@media (max-width: 650px) {
+  .content {
+    padding: 12px 12px 20px;
+  }
+
+  .top-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .top-actions {
+    width: 100%;
+  }
+
+  .live-indicator {
+    flex: 1;
+  }
+
+  .refresh-btn {
+    flex: 0 0 auto;
+  }
+
+  .hero {
+    min-height: auto;
+    gap: 12px;
+    padding: 18px 16px;
+    border-radius: 16px;
+  }
+
+  .hero-label {
+    margin-bottom: 9px;
+  }
+
+  .hero h2 {
+    font-size: 22px;
+    line-height: 1.2;
+  }
+
+  .hero p {
+    margin: 8px 0 0;
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .hero-metrics {
+    padding: 10px 7px;
+  }
+
+  .hero-metric {
+    min-width: 0;
+    flex: 1 1 0;
+  }
+
+  .hero-metric span {
+    font-size: 7px;
+  }
+
+  .hero-metric strong {
+    font-size: 15px;
+  }
+
+  .hero-divider {
+    margin: 0 3px;
+  }
+
+  .stats-grid {
+    grid-template-columns:
+      1fr;
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .stat-card {
+    min-height: 0;
+    padding: 14px;
+    border-radius: 14px;
+  }
+
+  .stat-body {
+    margin-top: 16px;
+  }
+
+  .stat-body.dual-metric {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .stat-body.dual-metric > div {
+    flex: 1 1 0;
+  }
+
+  .stat-body.dual-metric strong {
+    font-size: 20px;
+    overflow-wrap: anywhere;
+  }
+
+  .stat-body.tri-metric {
+    gap: 8px;
+  }
+
+  .stat-body.tri-metric strong {
+    font-size: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-filter-panel {
+    padding: 10px 12px;
+    margin-top: 10px;
+  }
+
+  .admin-filter-panel .toolbar-fields {
+    justify-content: flex-start;
+
+    flex: 1 1 100%;
+  }
+
+  .admin-filter-panel .filter-field {
+    flex: 1 1 120px;
+  }
+
+  .admin-filter-panel .toolbar-actions {
+    margin-top: 0;
+  }
+
+  .toolbar-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stat-footer {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    line-height: 1.4;
+  }
+
+  .dashboard-layout,
+  .dashboard-main {
+    gap: 10px;
+  }
+
+  .panel,
+  .quick-actions-panel {
+    padding: 14px;
+  }
+
+  .chart {
+    height: 200px;
+
+    padding:
+      15px
+      8px
+      4px
+      40px;
+  }
+
+  .chart-y {
+    bottom: 22px;
+
+    font-size: 9px;
+  }
+
+  .chart-grid {
+    left: 40px;
+    bottom: 22px;
+  }
+
+  .bar-area {
+    height: 140px;
+  }
+
+  .bar {
+    max-width: 100%;
+  }
+
+  .panel-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .panel-total {
+    text-align: left;
+  }
+
+  .panel-total .attendance-totals {
+    justify-content: flex-start;
+  }
+
+  .chart-legend {
+    margin-left: 0;
+  }
+
+  .academic-summary-cards {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .attendance-summary {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .attendance-score {
+    grid-column:
+      1 / -1;
+  }
+
+  .payment-row {
+    grid-template-columns:
+      33px
+      minmax(0, 1fr)
+      auto;
+  }
+
+  .payment-date,
+  .payment-amount {
+    display: none;
+  }
+
+  .schedule-row {
+    grid-template-columns:
+      50px
+      minmax(0, 1fr);
+  }
+
+  .schedule-time {
+    display: none;
+  }
+
+  .assessment-card {
+    grid-template-columns:
+      34px
+      minmax(0, 1fr);
+  }
+
+  .assessment-meta {
+    grid-column:
+      2 / -1;
+
+    min-width: 0;
+
+    text-align: left;
+  }
+
+  .group-counts {
+    display: none;
+  }
+
+  .student-overview {
+    grid-template-columns:
+      1fr 1fr;
+  }
+
+  .student-total {
+    grid-column:
+      1 / -1;
+  }
+
+  .quick-grid {
+    grid-template-columns:
+      1fr;
+  }
+
+  .footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+}
+
+@media (max-width: 420px){
+
+  .hero-metrics {
+    width: 100%;
+  }
+
+  .hero-metric {
+    min-width: 0;
+  }
+
+  .hero-metric strong {
+    font-size: 14px;
+  }
+
+  .academic-summary-cards {
+    grid-template-columns:
+      1fr;
+  }
+
+  .attendance-summary {
+    grid-template-columns:
+      1fr 1fr;
+  }
+
+  .attendance-score {
+    grid-column:
+      1 / -1;
+  }
+
+  .program-progress-wrap {
+    width: 85px;
+  }
+
+  .admin-filter-panel {
+    padding: 10px;
+  }
+
+  .admin-filter-panel .toolbar-actions {
+    width: 100%;
+  }
+
+  .admin-filter-panel .toolbar-actions button {
+    min-height: 40px;
+  }
+
+  .toolbar-fields {
+    grid-template-columns: 1fr;
+  }
+
+}
+
+/* =========================================================
+   STUDENT PORTAL
+========================================================= */
+
+.student-hero {
+  position: relative;
+
+  margin-top: 14px;
+
+  padding: 14px 20px;
+
+  overflow: hidden;
+
+  border:
+    1px solid
+    #e2e8f0;
+
+  border-radius: 18px;
+
+  background:
+    linear-gradient(
+      135deg,
+      #ffffff 0%,
+      #f8fafc 100%
+    );
+
+  box-shadow:
+    0 8px 24px
+    var(--omkar-navy-a05);
+}
+
+.student-hero-main {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.student-hero-text h2 {
+  margin: 0;
+
+  color: var(--omkar-navy);
+
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.student-stats .stat-card {
+  min-height: 150px;
+}
+
+.student-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+
+  gap: 13px;
+
+  margin-top: 13px;
+}
+
+.panel-link {
+  color: var(--omkar-navy);
+
+  font-size: 13px;
+  font-weight: 600;
+
+  text-decoration: none;
+
+  white-space: nowrap;
+}
+
+.panel-link:hover {
+  text-decoration: underline;
+}
+
+.panel-body {
+  padding: 0 18px 18px;
+}
+
+/* Keep the dashboard on the main page scroll instead of creating a nested scrollbar. */
+.scroll-body {
+  max-height: none;
+  overflow: visible;
+  scrollbar-width: none;
+  overscroll-behavior: auto;
+}
+
+.scroll-body::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.student-list {
+  display: flex;
+  flex-direction: column;
+
+  gap: 8px;
+
+  margin: 0;
+  padding: 0;
+
+  list-style: none;
+}
+
+.student-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 12px;
+
+  padding: 10px 12px;
+
+  border:
+    1px solid #eef2f7;
+
+  border-radius: 12px;
+
+  background: #fcfdff;
+}
+
+.student-list li > div {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+}
+
+.student-list strong {
+  color: var(--omkar-navy);
+
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.student-list span {
+  color: #64748b;
+
+  font-size: 13px;
+}
+
+.student-list em {
+  color: var(--omkar-navy);
+
+  font-style: normal;
+  font-weight: 600;
+}
+
+.student-chip {
+  padding: 3px 10px;
+
+  border-radius: 999px;
+
+  background: #f1f5f9;
+
+  color: #475569;
+
+  font-size: 13px;
+  font-weight: 600;
+
+  white-space: nowrap;
+}
+
+.student-chip.chip-green {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.student-chip.chip-red {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.student-chip.chip-amber {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+@media (max-width: 1100px) {
+  .student-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .student-hero-main {
+    align-items: flex-start;
+  }
+
+  .student-hero-text h2 {
+    font-size: 16px;
+  }
+}
+
+/* =========================================================
+   STUDENT PROFILE CARDS
+========================================================= */
+
+.profile-wrap {
+  display: grid;
+
+  grid-template-columns:
+    240px
+    minmax(0, 1fr);
+
+  gap: 0;
+
+  margin-top: 14px;
+
+  border: 1px solid #e2e8f0;
+
+  border-radius: 18px;
+
+  overflow: hidden;
+
+  background: #ffffff;
+
+  box-shadow: 0 8px 24px var(--omkar-navy-a05);
+}
+
+.profile-card {
+  padding: 22px;
+
+  min-width: 0;
+}
+
+.profile-photo-card {
+  display: flex;
+  flex-direction: column;
+
+  align-items: center;
+
+  text-align: center;
+
+  gap: 6px;
+
+  background:
+    linear-gradient(
+      160deg,
+      var(--omkar-bg-soft) 0%,
+      var(--omkar-orange-soft) 100%
+    );
+
+  border-right: 1px solid var(--omkar-border);
+}
+
+.profile-photo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 92px;
+  height: 92px;
+
+  border-radius: 50%;
+
+  overflow: hidden;
+
+  background: var(--omkar-bg-gradient);
+
+  box-shadow: 0 8px 20px var(--omkar-navy-a25);
+
+  margin-bottom: 6px;
+}
+
+.profile-photo img {
+  width: 100%;
+  height: 100%;
+
+  object-fit: cover;
+}
+
+.profile-initials {
+  color: #ffffff;
+
+  font-size: 26px;
+  font-weight: 700;
+
+  letter-spacing: 0.5px;
+}
+
+.profile-name {
+  margin: 0;
+
+  color: var(--omkar-navy);
+
+  font-size: 16px;
+  font-weight: 700;
+
+  word-break: break-word;
+}
+
+.profile-id {
+  color: #64748b;
+
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.profile-status {
+  margin-top: 4px;
+
+  padding: 3px 11px;
+
+  border-radius: 999px;
+
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.profile-status.status-on {
+  color: #047857;
+  background: #ecfdf5;
+}
+
+.profile-status.status-off {
+  color: #b45309;
+  background: #fffbeb;
+}
+
+/* ---- Right card ---- */
+
+.profile-info-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-tabs {
+  display: flex;
+
+  gap: 4px;
+
+  padding: 4px;
+
+  border: 1px solid var(--omkar-border);
+
+  border-radius: 12px;
+
+  background: var(--omkar-bg-soft);
+
+  width: fit-content;
+
+  margin-bottom: 18px;
+}
+
+.profile-tab {
+  padding: 7px 16px;
+
+  border: 0;
+
+  border-radius: 9px;
+
+  background: transparent;
+
+  color: #64748b;
+
+  font-size: 13px;
+  font-weight: 650;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.profile-tab:hover {
+  color: var(--omkar-navy);
+}
+
+.profile-tab.active {
+  background: var(--omkar-bg-gradient);
+
+  color: #ffffff;
+
+  box-shadow: 0 4px 12px var(--omkar-navy-a25);
+}
+
+.profile-fields {
+  display: grid;
+
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  gap: 14px 20px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+
+  gap: 3px;
+
+  min-width: 0;
+}
+
+.field-span {
+  grid-column: 1 / -1;
+}
+
+.field-label {
+  color: #94a3b8;
+
+  font-size: 13px;
+  font-weight: 650;
+
+  letter-spacing: 0.02em;
+}
+
+.field-value {
+  color: var(--omkar-navy);
+
+  font-size: 13px;
+  font-weight: 600;
+
+  word-break: break-word;
+}
+
+.group-chip {
+  display: inline-block;
+
+  margin: 0 6px 4px 0;
+
+  padding: 3px 10px;
+
+  border-radius: 999px;
+
+  background: var(--omkar-navy-soft);
+
+  color: var(--dashboard-text);
+
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dark-mode .stat-card,
+.dark-mode .panel,
+.dark-mode .toolbar-panel,
+.dark-mode .insight-card,
+.dark-mode .profile-wrap,
+.dark-mode .profile-photo-card {
+  border-color: var(--dashboard-border);
+  background: var(--dashboard-surface);
+  color: var(--dashboard-text);
+}
+
+.dark-mode .stat-body span,
+.dark-mode .stat-footer,
+.dark-mode .panel-title p,
+.dark-mode .eyebrow,
+.dark-mode .filter-status,
+.dark-mode .field-label,
+.dark-mode .field-value,
+.dark-mode .chart-grid span,
+.dark-mode .student-list span {
+  color: var(--dashboard-muted);
+}
+
+.dark-mode .stat-body strong,
+.dark-mode .panel-title h3,
+.dark-mode .eyebrow + h3,
+.dark-mode .field-value,
+.dark-mode .student-list strong {
+  color: var(--dashboard-text);
+}
+
+.dark-mode .filter-field span {
+  color: var(--dashboard-muted);
+}
+
+.dark-mode .filter-field input {
+  border-color: var(--dashboard-border);
+  color: var(--dashboard-text);
+  background: var(--omkar-navy-dark);
+  color-scheme: dark;
+}
+
+.dark-mode .panel-header,
+.dark-mode .toolbar-header {
+  border-color: var(--dashboard-border);
+}
+
+.dark-mode .quick-action-card {
+  border-color: var(--dashboard-border);
+  background: var(--omkar-navy-soft);
+}
+
+.dark-mode .quick-action-card strong {
+  color: var(--dashboard-text);
+}
+
+.dark-mode .quick-action-card span {
+  color: var(--dashboard-muted);
+}
+
+@media (max-width: 900px) {
+  .insight-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-wrap {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-photo-card {
+    border-right: 0;
+
+    border-bottom: 1px solid var(--omkar-border);
+  }
+}
+
+@media (max-width: 560px) {
+  .profile-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-tabs {
+    width: 100%;
+
+    overflow-x: auto;
+  }
+}
+
+</style>

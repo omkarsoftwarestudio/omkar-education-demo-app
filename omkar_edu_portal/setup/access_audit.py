@@ -244,7 +244,7 @@ def _access_summary(email):
 
 
 def print_demo_state():
-    dashboard = frappe.get_attr("backend_custom_app.api.education.get_dashboard")
+    dashboard = frappe.get_attr("omkar_edu_portal.api.education.get_dashboard")
     keys = (
         "mode",
         "students_count",

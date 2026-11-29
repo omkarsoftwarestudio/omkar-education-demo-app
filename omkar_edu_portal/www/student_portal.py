@@ -8,13 +8,13 @@ sitemap = 0
 
 def _asset(pattern):
     assets_dir = (
-        Path(frappe.get_app_path("frontend_custom_app")) / "public" / "frontend" / "assets"
+        Path(frappe.get_app_path("omkar_edu_portal")) / "public" / "frontend" / "assets"
     )
     matches = list(assets_dir.glob(pattern))
     if not matches:
         return ""
     latest = max(matches, key=lambda path: path.stat().st_mtime)
-    return "/assets/frontend_custom_app/frontend/assets/" + latest.name
+    return "/assets/omkar_edu_portal/frontend/assets/" + latest.name
 
 
 def get_context(context):
